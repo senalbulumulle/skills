@@ -14,6 +14,7 @@ from mcp.client.stdio import stdio_client
 
 MCP = Path(__file__).resolve().parent.parent / "mcp"
 MOTION = MCP / "web-dev" / "motion-forge" / "server.py"
+OLLAMA = MCP / "local-ai" / "ollama-local" / "server.py"
 MOTION_TOOLS = {"list_components", "get_component", "install_components", "build_showcase", "audit_motion"}
 
 
@@ -60,6 +61,30 @@ async def motion_forge():
 
 async def main():
     await motion_forge()
+    async with stdio_client(launch(OLLAMA)) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            names = {t.name for t in (await session.list_tools()).tools}
+            assert {"list_local_models", "ask_local_model"} <= names, names
+            invalid = await session.call_tool("ask_local_model", {"prompt": ""})
+            assert invalid.is_error and "3000 UTF-8 bytes" in invalid.content[0].text, invalid
+            if "--live-ollama" in sys.argv or "--live-design" in sys.argv:
+                models = payload(await session.call_tool("list_local_models", {}))["models"]
+
+                prompts = {"text": "Is 'I loved it!' positive or negative? Answer with one word.",
+                           "code": "What does len([]) return in Python? Answer with just the integer."}
+                if "--live-design" in sys.argv:
+                    prompts.update(dict.fromkeys(("direction", "layout", "interaction", "critique"),
+                                                 "Ferry timetable for commuters choosing a departure on a phone."))
+                by_task = {m["task"]: m for m in models}
+                for task, prompt in prompts.items():
+                    model = by_task[task]
+                    assert model["installed"], model
+                    reply = payload(await session.call_tool("ask_local_model", {
+                        "task": model["task"], "prompt": prompt
+                    }))
+                    assert reply["model"] == model["model"] and reply["output_tokens"] > 0 and reply["answer"].strip(), reply
+            print("ollama-local smoke test passed")
 
 
 if __name__ == "__main__":

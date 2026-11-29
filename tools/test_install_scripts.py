@@ -83,7 +83,7 @@ class InstallScripts(unittest.TestCase):
             self.assertTrue((self.skills_dir() / name / "SKILL.md").is_file(), name)
         self.assertFalse((self.codex_home / "hooks.json").exists())
         self.assertFalse((self.codex_home / "agents").exists())
-        self.assertEqual(sorted(self.mcp()), ["motion-forge"])
+        self.assertEqual(sorted(self.mcp()), ["motion-forge", "ollama-local"])
         self.assertEqual(self.mcp()["motion-forge"]["args"], ["run", "--quiet", "--script", MOTION])
 
         proc = self.run_script("uninstall-codex.sh")
@@ -133,7 +133,7 @@ class InstallScripts(unittest.TestCase):
         self.codex_home.mkdir()
         other = {"motion-forge": {"type": "stdio", "command": "node", "args": ["other.js"]}}
         (self.codex_home / "fake-mcp.json").write_text(json.dumps(other))
-        proc = self.run_script("install-codex-mcp.sh")
+        proc = self.run_script("install-codex-mcp.sh", "-c", "web-dev")
         self.assertEqual(proc.returncode, 1)
         self.assertIn("runs something else", proc.stderr)
         self.assertEqual(self.mcp(), other)  # the other server is left alone

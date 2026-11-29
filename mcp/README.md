@@ -4,6 +4,7 @@ Servers are grouped by use case under `mcp/<category>/<name>/`, using the same c
 
 | Category | Server | What it does | Pairs with |
 | --- | --- | --- | --- |
+| `local-ai` | [`ollama-local`](local-ai/ollama-local/README.md) | Delegate text, code and interface-design tasks to local Ollama models | Codex and Claude Code |
 | `web-dev` | [`motion-forge`](web-dev/motion-forge/README.md) | Dependency-free Web Components for motion-rich UI (WebGL, scroll, tactile, text), a showcase builder, and a motion audit | web front ends |
 
 Register the servers in one category with Codex:

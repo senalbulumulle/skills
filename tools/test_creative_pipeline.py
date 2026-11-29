@@ -289,7 +289,7 @@ class Guard(TempCase):
                 self.assertTrue(self.bash(cmd), cmd)
         for cmd in ("npm test", "rm -rf node_modules dist", "git status && git diff", "echo hi > notes.txt",
                     "python3 -m http.server 8000 > /dev/null 2>&1 &", "git commit -m 'tide' -q",
-                    "echo 'git push' > NOTES.md", "mv a.js src/a.js", "rm /tmp/scratch.txt"):
+                    "echo 'git push' > NOTES.md", "mv a.js src/a.js", f'rm "{self.tmp / "scratch.txt"}"'):
             with self.subTest(cmd):
                 self.assertEqual(self.bash(cmd), "", cmd)
 
