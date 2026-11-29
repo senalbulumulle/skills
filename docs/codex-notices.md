@@ -12,3 +12,6 @@ that are local on the device combining with codex.
 
 ## The solution? 
 
+```shell
+codex --sandbox danger-full-access
+```
