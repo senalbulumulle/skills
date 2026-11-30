@@ -64,14 +64,18 @@ async def main():
     async with stdio_client(launch(OLLAMA)) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
-            names = {t.name for t in (await session.list_tools()).tools}
-            assert {"list_local_models", "ask_local_model"} <= names, names
+            names = {t.name: t for t in (await session.list_tools()).tools}
+            assert {"list_local_models", "ask_local_model"} <= names.keys(), names
+            assert "refactor" in names["ask_local_model"].input_schema["properties"]["task"]["enum"]
             invalid = await session.call_tool("ask_local_model", {"prompt": ""})
             assert invalid.is_error and "3000 UTF-8 bytes" in invalid.content[0].text, invalid
             if "--live-ollama" in sys.argv or "--live-design" in sys.argv:
                 models = payload(await session.call_tool("list_local_models", {}))["models"]
 
                 prompts = {"text": "Is 'I loved it!' positive or negative? Answer with one word.",
+                           "refactor": "Flatten the nesting. None means missing. Zero means paused.\n"
+                                       "def status(n):\n    if n is not None:\n        if n == 0:\n"
+                                       "            return 'paused'\n        return str(n)\n    return 'missing'",
                            "code": "What does len([]) return in Python? Answer with just the integer."}
                 if "--live-design" in sys.argv:
                     prompts.update(dict.fromkeys(("direction", "layout", "interaction", "critique"),

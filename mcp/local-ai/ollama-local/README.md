@@ -1,11 +1,12 @@
 # Local Ollama delegation
 
-Codex or Claude Code can send one short prompt to a local model through MCP. The server uses Ollama at `127.0.0.1:11434`. Each call starts a fresh conversation containing only the supplied prompt.
+Codex or Claude Code can send one short prompt to a local model through MCP. The server uses Ollama at `127.0.0.1:11434`. Each call starts a fresh conversation with the supplied prompt. The refactor and design routes can also include worked examples.
 
 | Task | Model | Example assignment |
 | --- | --- | --- |
 | `text` (default) | `smollm2:135m-instruct-q4_K_M` | Label the sentiment of a short comment |
 | `code` | `qwen2.5-coder:0.5b-instruct` | Suggest an edge case for a supplied function |
+| `refactor` | `qwen2.5-coder:0.5b-instruct` | Simplify one function and comment on its edge cases |
 
 ## Setup
 
@@ -34,6 +35,12 @@ claude mcp add --scope user ollama-local -- uv run --quiet --script "$PWD/mcp/lo
 In a fresh agent session, ask “Use ollama-local to classify the sentiment of ‘I loved it!’ and check the answer.” The agent can call `list_local_models` to check availability and `ask_local_model` with the prompt and task type.
 
 For a larger change, ask Codex to send one function to the code model for a proposed test case, then have Codex check the expected result and run the test. Small models can give plausible but incorrect answers. Keep each prompt within 3,000 UTF-8 bytes and choose an output budget from 1 to 512 tokens (default 128). The result includes the model, answer, stop reason and token counts. A stop reason of `length` indicates the reply reached its budget.
+
+## Refactoring one function
+
+Call `ask_local_model` with `task="refactor"`. Paste one complete function, name the smell and supply the reasons its edge cases matter. For example, “Flatten the nested branches in `display_name`. A missing name uses a placeholder. A stale name stays visible with a suffix. Comment on both cases.” A budget of 256 tokens worked for short Python functions in the [refactoring trials](../../../docs/local-model-delegation.md#commented-refactoring-trials).
+
+Review the proposed code before applying it. Check that the smell was removed and each comment explains the supplied function. Compare the original and revised behavior on ordinary and boundary inputs. If the reply ends with `length`, retry with a smaller excerpt or a larger budget before using the replacement.
 
 ## Designing an interface with Codex
 

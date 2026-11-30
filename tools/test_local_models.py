@@ -27,6 +27,21 @@ class LocalModels(unittest.TestCase):
         self.assertFalse(body["stream"])
         self.assertEqual((result["done_reason"], result["output_tokens"]), ("length", 1))
 
+    @patch.object(local_models, "request")
+    def test_refactor_route_isolated_from_code_questions(self, request):
+        prompt = "Flatten the nesting in this function."
+        request.return_value = {"done": True, "model": local_models.CODE_MODEL,
+                                "message": {"content": "draft"}, "done_reason": "length"}
+        result = local_models.delegate(prompt, "refactor", 256)
+        path, body = request.call_args.args
+        self.assertEqual((path, body["model"]), ("/api/chat", local_models.MODELS["code"]))
+        self.assertEqual(body["options"]["num_predict"], 256)
+        self.assertEqual([m["role"] for m in body["messages"]], ["system", "user", "assistant", "user"])
+        self.assertIn(prompt, body["messages"][-1]["content"])
+        self.assertEqual(result["done_reason"], "length")
+        local_models.delegate(prompt, "code")
+        self.assertEqual(request.call_args.args[1]["messages"], [{"role": "user", "content": prompt}])
+
     def test_design_reference(self):
         select = local_models.design_reference.select
         self.assertIn("dots", select("critique", "Status is shown with red and green dots.")["brief"])

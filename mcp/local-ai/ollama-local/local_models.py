@@ -6,7 +6,34 @@ import design_reference
 
 DESIGN_MODEL = "interface-study:0.5b"
 DESIGN_TASKS = ("direction", "layout", "interaction", "critique")
-MODELS = {"text": "smollm2:135m-instruct-q4_K_M", "code": "qwen2.5-coder:0.5b-instruct",
+CODE_MODEL = "qwen2.5-coder:0.5b-instruct"
+REFACTOR_INSTRUCTIONS = (
+    "Refactor the supplied function in its original language. Return the complete replacement in one fenced code block. "
+    "Simplify a concrete smell such as duplicated logic, deep nesting or unclear local names. "
+    "Preserve the signature, return values, exceptions, side effects and their order. "
+    "Include short comments at the relevant lines explaining distinct edge cases or constraints "
+    "from the brief. Do not invent reasons or narrate obvious operations."
+)
+# A worked edit shows the small model where rationale belongs in the replacement.
+REFACTOR_EXAMPLE = """Flatten the nesting. None means unmeasured. Negative readings are sensor errors.
+def reading(value):
+    if value is not None:
+        if value < 0:
+            return "error"
+        else:
+            return str(value)
+    else:
+        return "unknown"
+"""
+REFACTOR_REWRITE = """def reading(value):
+    # An unmeasured sample has its own display value.
+    if value is None:
+        return "unknown"
+    # Preserve the sensor error marker for negative readings.
+    if value < 0:
+        return "error"
+    return str(value)"""
+MODELS = {"text": "smollm2:135m-instruct-q4_K_M", "code": CODE_MODEL, "refactor": CODE_MODEL,
           **dict.fromkeys(DESIGN_TASKS, DESIGN_MODEL)}
 
 
@@ -45,6 +72,13 @@ def delegate(prompt, task="text", max_tokens=128):
         raise ValueError("Choose max_tokens between 1 and 512.")
     reference = None
     messages = []
+    if task == "refactor":
+        messages.extend([
+            {"role": "system", "content": REFACTOR_INSTRUCTIONS},
+            {"role": "user", "content": REFACTOR_EXAMPLE},
+            {"role": "assistant", "content": "```python\n" + REFACTOR_REWRITE + "\n```"},
+        ])
+        prompt += "\nReturn one complete refactored function with comments in a code block."
     if task in DESIGN_TASKS:
         reference = design_reference.select(task, prompt)
         if reference:

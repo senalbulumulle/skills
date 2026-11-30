@@ -8,9 +8,22 @@ On November 29, 2026, Codex sent the slstatus `num_files` function to `qwen2.5-c
 
 Codex checked the return type and counting rule. The function skips `.` and `..` and formats the count as text, so the expected return value was the string `"0"`. Codex compiled the original implementation with `util.c` and a temporary test harness, ran it against a freshly created empty directory, and confirmed that exact value. The trial yielded one usable test case before truncation. It included no Codex-only comparison from which to estimate savings. [Tested function](https://github.com/senalbulumulle/dotfiles/blob/89e5578fa075da251c82a863d4f8c767d1df46fc/Ubuntu-Linux/slstatus/components/num_files.c)
 
+## Commented refactoring trials
+
+The `refactor` route gives the existing Qwen 0.5B coding model one worked edit and asks for a replacement function. The caller supplies the smell and the constraints worth commenting on. Fowler’s Extract Function example illustrates how naming an operation can absorb a comment that merely labels a block. PEP 8 advises keeping comments accurate and using inline comments sparingly. For this route, a useful comment explains a rule a reader could otherwise miss. [Extract Function](https://refactoring.com/catalog/extractFunction.html) · [PEP 8 on comments](https://peps.python.org/pep-0008/#comments) · [Ollama chat request and completion fields](https://docs.ollama.com/api/chat)
+
+On November 30, 2026, two Python functions went through the MCP route with greedy decoding and a 256-token limit. With a generic request for comments, the display-name rewrite copied sensor terminology from the worked example. Giving the model the actual reasons for both branches produced these results.
+
+| Requested edit | Observed result | Behavior check |
+| --- | --- | --- |
+| Flatten nested checks in `display_name(name, stale)`. Missing names use a placeholder and stale names keep a suffix. | Returned two guard clauses and a relevant comment at each. Finished in 59 output tokens. | Matched the original for `None`, an empty string and an ordinary name, each with both stale flags. |
+| Consolidate the two calls to `str(n)` in `label(n, legacy)`. Zero suppresses the label and legacy clients expect the v1 prefix. | Commented both rules accurately but kept both formatting branches. Finished in 66 output tokens. | Matched the original for −1, 0 and 1 with both legacy settings. |
+
+Both candidates passed all six input comparisons for their function. Only the first removed the requested smell. Review the structural edit, the comments and the observed behavior separately. These two Python trials leave performance on other languages and larger functions unmeasured.
+
 ## What crosses the boundary
 
-Codex calls `ask_local_model` over MCP. The server maps the task to a model and posts messages to Ollama on the loopback interface. A new call starts with the supplied excerpt and, for some design briefs, one retrieved example. The local model has no browser view or conversation history through this tool. Codex receives the answer, selected model, stop reason and token counts. Although inference runs locally, that answer becomes part of the calling agent's context. [Request implementation](../mcp/local-ai/ollama-local/local_models.py) · [Ollama chat API](https://docs.ollama.com/api/chat)
+Codex calls `ask_local_model` over MCP. The server maps the task to a model and posts messages to Ollama on the loopback interface. A new call starts with the supplied excerpt and, for refactors, a worked edit, or for matching design briefs, a retrieved example. The local model has no browser view or conversation history through this tool. Codex receives the answer, selected model, stop reason and token counts. Although inference runs locally, that answer becomes part of the calling agent's context. [Request implementation](../mcp/local-ai/ollama-local/local_models.py) · [Ollama chat API](https://docs.ollama.com/api/chat)
 
 | Work to delegate | Route | Evidence Codex can use |
 | --- | --- | --- |

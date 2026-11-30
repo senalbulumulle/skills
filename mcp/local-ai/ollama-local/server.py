@@ -36,11 +36,12 @@ def list_local_models() -> dict:
 @server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
 def ask_local_model(
     prompt: str,
-    task: Literal["text", "code", "direction", "layout", "interaction", "critique"] = "text",
+    task: Literal["text", "code", "refactor", "direction", "layout", "interaction", "critique"] = "text",
     max_tokens: int = 128,
 ) -> dict:
     """Ask for a label, short summary, code explanation or test idea. Include the source excerpt
-    in the prompt (up to 3000 UTF-8 bytes). Use direction for a visual concept, layout for
+    in the prompt (up to 3000 UTF-8 bytes). Use refactor for a commented rewrite of one function.
+    Include behavior to preserve and check the proposal against tests. Use direction for a visual concept, layout for
     responsive composition, interaction for control behavior and critique for a proposed UI. max_tokens caps the reply at 1–512 tokens.
     A done_reason of length means the answer reached its token limit."""
     try:
