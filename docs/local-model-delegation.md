@@ -31,4 +31,4 @@
 ## What would demonstrate efficiency?
 
 - Measure the full path from brief to verified result. Include local inference time, tool traffic and the answer Codex must read. A suggestion might pay for itself by avoiding a revision.
-- The smoke tests verify that the tools return output. The proposed end-to-end comparison would measure costs and avoided revisions. [MCP smoke test](../tools/mcp_smoke.py) · [Proposed benchmark](hybrid-interface-benchmark.md)
+- The smoke tests verify that the tools return output. The proposed end-to-end comparison would measure costs and avoided revisions. [MCP smoke test](https://github.com/senalbulumulle/skills/blob/50d4b91fd55d92a932ad380ef4d7913d31c93bf6/tools/mcp_smoke.py) · [Proposed benchmark](hybrid-interface-benchmark.md)

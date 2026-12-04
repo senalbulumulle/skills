@@ -1,7 +1,7 @@
 # A proposed benchmark for hybrid interface work
 
 - **Research question.** Does asking a local model for design help improve what visitors can accomplish enough to justify the extra work?
-- **Evidence so far.** The model comparison evaluated written replies. The live smoke test checked communication and model availability. The proposed study would measure outcomes in built interfaces. [Model results](interface-model-evidence.md) · [Smoke test](../tools/mcp_smoke.py)
+- **Evidence so far.** The model comparison evaluated written replies. The live smoke test checked communication and model availability. The proposed study would measure outcomes in built interfaces. [Model results](interface-model-evidence.md) · [Smoke test](https://github.com/senalbulumulle/skills/blob/50d4b91fd55d92a932ad380ef4d7913d31c93bf6/tools/mcp_smoke.py)
 
 ## Compare equivalent builds
 

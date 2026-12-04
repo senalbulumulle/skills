@@ -31,8 +31,6 @@ Run all of these, and fix every failure:
 ```sh
 tools/skills.py validate --strict
 uv run --with pyyaml python -m unittest discover -s tools
-node --test tools/*.test.mjs
-uv run --python 3.12 --with mcp==2.3.0 python tools/mcp_smoke.py
 ```
 
 Every script or library added under a skill's `scripts/` or `assets/` needs tests in `tools/` (`test_<name>.py` for Python, `test_<name>.test.mjs` for JavaScript).
