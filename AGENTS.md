@@ -1,5 +1,9 @@
 # Authoring rules for this repo
 
+## Chat replies
+
+Explain repository behavior in plain language. Include source code, source file paths, or clickable implementation links only when the user asks to see them.
+
 Skills here must work in Claude Code and Codex. Follow these rules for every change.
 
 ## Layout
