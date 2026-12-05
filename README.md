@@ -1,4 +1,27 @@
 # skills
 
-A complete all in one repository that contains MCPs, custom harnesses, custom 
-local language models integrations, and more.
+This particular branch is officially intended and contained
+the hybrid llm components. 
+
+
+Hybrid-LLM is a idea where local language models communicate
+with Cloud Language Models for solving problems efficiency.
+
+
+
+
+## the obsticles
+
+- failed unit tests for the hybrid-llm 60+
+- conflicted file hierachy for the codebase for hybrid-llm
+- conflicted design architecture for the codebase for the hybrid-llm
+- non-refactored code for the hybrid-llm
+
+
+## Benefits
+
+Here are the benefits.  
+
+
+1. if a task hits a guardrail, then the local language models takes over
+2. local language models takes over for analyzing low level code
