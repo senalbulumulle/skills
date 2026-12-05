@@ -10,6 +10,9 @@ with Cloud Language Models for solving problems efficiency.
 
 
 
+
+
+
 ## the obsticles
 
 - failed unit tests for the hybrid-llm 60+
@@ -26,7 +29,7 @@ Here are the benefits.
 
 1. if a task hits a guardrail, then the local language models takes over
 2. local language models takes over for analyzing low level code
-
+3. saving tokens from cloud models
 
 
 ## List of local language models used:
