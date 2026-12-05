@@ -16,6 +16,7 @@ with Cloud Language Models for solving problems efficiency.
 - conflicted file hierachy for the codebase for hybrid-llm
 - conflicted design architecture for the codebase for the hybrid-llm
 - non-refactored code for the hybrid-llm
+- had to completely uninstall the corrupted hybrid-llm install on macOS
 
 
 ## Benefits
