@@ -25,3 +25,7 @@ Here are the benefits.
 
 1. if a task hits a guardrail, then the local language models takes over
 2. local language models takes over for analyzing low level code
+
+
+
+## List of local language models used:
