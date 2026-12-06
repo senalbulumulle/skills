@@ -20,7 +20,7 @@ with Cloud Language Models for solving problems efficiently.
 
 
 
-## the obsticles
+## the obstacles
 
 - failed unit tests for the hybrid-llm 60+
 - conflicted file hierachy for the codebase for hybrid-llm
