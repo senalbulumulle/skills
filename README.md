@@ -7,7 +7,8 @@ the hybrid llm components.
 Hybrid-LLM is a idea where local language models communicate
 with Cloud Language Models for solving problems efficiently.
 
-
+## languages based on
+- C
 
 
 ## priority
