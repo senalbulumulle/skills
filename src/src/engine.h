@@ -33,7 +33,7 @@ void expand_home(const char *in, char *out, size_t cap);
 int models_scan(const config *c, model_list *out, char *err, size_t errlen);
 void models_free(model_list *l);
 /* Pick a model: absolute path, exact relative name, basename (with or without
- * .gguf), then case-insensitive substring. Empty want = first model found.
+ * .gguf), then case-insensitive substring. Ties at the best rank are ambiguous. Empty want = first sorted entry.
  * out must be released with model_info_free. */
 int models_resolve(const config *c, const char *want, model_info *out, char *err, size_t errlen);
 void model_info_free(model_info *m);

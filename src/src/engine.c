@@ -180,7 +180,7 @@ int models_resolve(const config *c, const char *want, model_info *m, char *err, 
     if (models_scan(c, &list, err, cap))
         return -1;
     int best = 4;
-    size_t selected = 0;
+    size_t selected = 0, tied = 0;
     for (size_t i = 0; i < list.n; ++i) {
         const char *name = list.v[i].name, *base = basename_of(name);
         int rank = 4;
@@ -193,16 +193,23 @@ int models_resolve(const config *c, const char *want, model_info *m, char *err, 
             rank = 2;
         if (rank < best) {
             best = rank;
-            selected = i;
+            selected = tied = i;
+            if (rank == 0)
+                break;
+        } else if (rank == best && rank < 4 && tied == selected) {
+            tied = i;
         }
     }
-    if (best < 4) {
+    if (tied != selected) {
+        snprintf(err, cap, "ambiguous model '%s': matches '%s' and '%s'; use an exact model name",
+                 want, list.v[selected].name, list.v[tied].name);
+    } else if (best < 4) {
         *m = list.v[selected];
         list.v[selected] = (model_info){0};
     } else
         snprintf(err, cap, "no model matching '%s' in %s", want, c->models_dir);
     models_free(&list);
-    return best == 4 ? -1 : 0;
+    return m->path ? 0 : -1;
 }
 
 /* The lock covers model selection, launch, and the complete inference request.

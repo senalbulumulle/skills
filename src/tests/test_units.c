@@ -179,6 +179,8 @@ static void test_models(const char *root)
     model_info_free(&m);
     CHECK(models_resolve(&c, "qwen3", &m, err, sizeof err) == 0 && m.kind == MODEL_MLX);
     model_info_free(&m);
+    CHECK(models_resolve(&c, "qwen", &m, err, sizeof err) != 0);
+    CHECK(strstr(err, "Qwen3-mlx") && strstr(err, "qwen2.5-coder"));
     CHECK(models_resolve(&c, "does-not-exist", &m, err, sizeof err) != 0);
     CHECK(models_resolve(&c, "", &m, err, sizeof err) == 0);
     model_info_free(&m);
@@ -252,6 +254,15 @@ static void test_hybrid(void)
     sb_init(&out);
     CHECK(local_simple(&c, NULL, "hi", NULL, &out, NULL, 0, err, sizeof err) == 0);
     CHECK(out.s && strcmp(out.s, "hello") == 0);
+    sb_free(&out);
+
+    fake_reply = "    return value;\n";
+    CHECK(local_simple(&c, NULL, "code", NULL, &out, NULL, 0, err, sizeof err) == 0);
+    CHECK(out.s && strcmp(out.s, fake_reply) == 0);
+    sb_free(&out);
+    fake_reply = " \t\n";
+    CHECK(local_simple(&c, NULL, "code", NULL, &out, NULL, 0, err, sizeof err) != 0);
+    CHECK(strstr(err, "no answer text") != NULL);
     sb_free(&out);
 
     hybrid_req r;

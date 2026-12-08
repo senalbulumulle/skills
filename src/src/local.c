@@ -93,7 +93,7 @@ int local_chat(const config *c, const json *messages, const char *model, sbuf *a
     if (c->strip_think)
         str_strip_think(text);
     int rc = 0;
-    if (*str_trim(text))
+    if (text[strspn(text, " \t\r\n\v\f")])
         sb_puts(answer, text);
     else {
         snprintf(err, cap, "local backend returned no answer text");
