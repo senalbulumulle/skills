@@ -38,6 +38,13 @@ Here are the benefits.
 1. if a task hits a guardrail, then the local language models takes over
 2. local language models takes over for analyzing low level code
 3. saving tokens from cloud models
+4. using local language models that uses g
 
 
-## List of local language models used:
+## Where is the path the local models are downloaded? 
+
+### on macOS
+
+```
+/Users/$USER/Documents/
+```
