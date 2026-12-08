@@ -5,7 +5,8 @@ the hybrid llm components.
 
 
 Hybrid-LLM is a idea where local language models communicate
-with Cloud Language Models for solving problems efficiently.
+with Cloud Language Models for solving problems efficiently
+and accurately.
 
 ## languages based on
 - C
@@ -38,7 +39,7 @@ Here are the benefits.
 1. if a task hits a guardrail, then the local language models takes over
 2. local language models takes over for analyzing low level code
 3. saving tokens from cloud models
-4. using local language models that uses g
+4. utilzing local language models
 
 
 ## Where is the path the local models are downloaded? 
@@ -46,5 +47,5 @@ Here are the benefits.
 ### on macOS
 
 ```
-/Users/$USER/Documents/
+/Users/$USER/Documents/Models
 ```
