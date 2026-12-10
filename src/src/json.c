@@ -107,6 +107,11 @@ json *json_get(const json *j, const char *k)
     size_t i = lookup(j, k);
     return i == j->len ? NULL : j->items[i];
 }
+/*
+ * The tree stores explicit string lengths, so a parsed value can contain a NUL byte.
+ * Callers of this accessor expect C strings and receive NULL if that view would truncate
+ * the value.
+ */
 const char *json_get_str(const json *j, const char *k)
 {
     const json *v = json_get(j, k);
@@ -339,6 +344,11 @@ static json *number(reader *r)
     return isfinite(n) ? json_new_num(n) : NULL;
 }
 
+/*
+ * Each recursive call consumes one value from the shared cursor. A container owns the
+ * children already inserted into it, so freeing a partial container also releases those
+ * children on a parse error.
+ */
 static json *parse(reader *r, unsigned depth)
 {
     space(r);

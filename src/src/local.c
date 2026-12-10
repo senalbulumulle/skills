@@ -47,6 +47,11 @@ int local_chat(const config *c, const json *messages, const char *model, sbuf *a
     char address[128], engine_model[4200];
     model_info info = {0};
     int lease = -1;
+    /*
+     * A managed request holds the engine lease through the HTTP exchange. Releasing it
+     * after the reply allows another process to switch models without interrupting this
+     * request.
+     */
     if (!strcmp(c->local_api, "managed")) {
         if (models_resolve(c, name, &info, err, cap))
             return -1;
@@ -93,6 +98,10 @@ int local_chat(const config *c, const json *messages, const char *model, sbuf *a
     if (c->strip_think)
         str_strip_think(text);
     int rc = 0;
+    /*
+     * Check for visible content without trimming the reply. Leading indentation and
+     * trailing newlines can be part of a generated code fragment.
+     */
     if (text[strspn(text, " \t\r\n\v\f")])
         sb_puts(answer, text);
     else {

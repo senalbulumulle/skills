@@ -8,3 +8,5 @@ When a message contains `@hybrid`, send that request through the `hybrid` MCP se
 4. If the result reports needs_host_review, check and fix the answer before replying. Reply with the answer, then the one-line `[hybrid]` summary.
 
 Use `local_generate` for cheap subtasks (summaries, boilerplate, rewrites), `cloud_ask` for a second opinion from a separate Codex session, and `hybrid_status` when something fails.
+
+For research requests, use `web_search`, `cve_lookup` and `local_research` on the `hybrid` MCP server. Review the local draft against the returned source URLs.

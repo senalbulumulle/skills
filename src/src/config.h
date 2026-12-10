@@ -1,42 +1,70 @@
-/* config.h - runtime configuration (file + environment). */
+/*
+ * config.h - runtime configuration (file + environment).
+ */
 #ifndef HYBRID_CONFIG_H
 #define HYBRID_CONFIG_H
 
 #include <stddef.h>
 
 typedef struct {
-    /* local backend */
-    char local_api[16];      /* "managed", "ollama" or "openai" */
-    char local_url[512];     /* http://host:port (ollama / openai) */
-    char local_model[512];   /* managed: file/folder name or substring; else model id */
-    char models_dir[1024];   /* managed: where GGUF files / MLX folders live */
-    char llama_cmd[1024];    /* managed: command for GGUF models */
-    char mlx_cmd[1024];      /* managed: command for MLX folders */
-    int engine_port;         /* managed: port the engine listens on */
-    int engine_ctx;          /* managed: context size passed as {ctx} */
-    int engine_load_timeout; /* seconds to wait for the engine to load */
-    int engine_keep_alive;   /* 1 = leave the engine running for other sessions */
+    /*
+     * Managed mode resolves local_model against models_dir and launches llama_cmd or
+     * mlx_cmd. Ollama and OpenAI-compatible backends use local_url and pass the model
+     * identifier to that server.
+     */
+    char local_api[16];
+    char local_url[512];
+    char local_model[512];
+    char models_dir[1024];
+    char llama_cmd[1024];
+    char mlx_cmd[1024];
+    /*
+     * The managed engine listens on engine_port and receives engine_ctx through {ctx}.
+     * The load timeout is in seconds. A nonzero keep-alive setting leaves the process
+     * available after the caller exits.
+     */
+    int engine_port;
+    int engine_ctx;
+    int engine_load_timeout;
+    int engine_keep_alive;
+    /*
+     * External backends can use the API key. The request timeout is in seconds. Negative
+     * temperature leaves sampling to the backend, and Ollama uses its own context size
+     * when local_num_ctx is zero. strip_think removes reasoning blocks from the reply.
+     */
     char local_api_key[512];
-    int local_timeout;        /* seconds */
-    double local_temperature; /* < 0 = backend default */
-    int local_num_ctx;        /* 0 = backend default (ollama only) */
-    int strip_think;          /* remove <think> blocks from local output */
+    int local_timeout;
+    double local_temperature;
+    int local_num_ctx;
+    int strip_think;
 
-    /* cloud CLIs */
-    char default_cloud[16]; /* cloud for CLI/HTTP requests */
-    char mcp_cloud[16];     /* cloud for MCP requests; "host" = the calling CLI */
+    /*
+     * CLI and HTTP calls use default_cloud. MCP has a separate provider setting so it
+     * can hand work back to its host. cloud_timeout bounds a CLI invocation in seconds
+     * and max_depth limits recursive calls.
+     */
+    char default_cloud[16];
+    char mcp_cloud[16];
     char codex_cmd[1024];
-    int cloud_timeout; /* seconds */
-    int max_depth;     /* nested cloud calls allowed (recursion guard) */
+    int cloud_timeout;
+    int max_depth;
 
-    /* strategies */
+    /*
+     * Cascade compares the local confidence score against a threshold from 0 to 100.
+     * Auto routing compares prompt and context bytes against compress_threshold.
+     * chunk_chars controls compression chunk size and max_output caps captured
+     * subprocess output per stream.
+     */
     char default_strategy[32];
-    int cascade_threshold;     /* 0..100 */
-    size_t compress_threshold; /* chars of context before auto -> compress */
+    int cascade_threshold;
+    size_t compress_threshold;
     size_t chunk_chars;
-    size_t max_output; /* bytes captured from a subprocess */
+    size_t max_output;
 
-    /* http server */
+    /*
+     * The HTTP listener uses token for bearer authentication when configured. max_body
+     * bounds incoming body bytes and max_conns limits concurrent requests.
+     */
     char listen_addr[128];
     int port;
     char token[256];
@@ -50,7 +78,9 @@ void config_defaults(config *c);
 /* Load from path (or the default location when NULL), then apply env overrides.
  * A missing default file is not an error. Returns 0 on success. */
 int config_load(config *c, const char *path, char *err, size_t errlen);
-/* Set one key; returns 0 on success, -1 for unknown key / bad value. */
+/*
+ * Set one key; returns 0 on success, -1 for unknown key / bad value.
+ */
 int config_set(config *c, const char *key, const char *val);
 void config_print(const config *c);
 

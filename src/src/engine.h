@@ -16,10 +16,15 @@
 enum { MODEL_GGUF = 1, MODEL_MLX = 2 };
 
 typedef struct {
-    char *path; /* absolute path */
-    char *name; /* path relative to models_dir */
+    /*
+     * The path locates the weights. Scanned entries have names relative to models_dir.
+     * An explicit absolute selection uses its basename for display. Size is the GGUF
+     * file length or the sum of the MLX weight files, in bytes.
+     */
+    char *path;
+    char *name;
     int kind;
-    long long size; /* bytes (GGUF file or sum of MLX weights) */
+    long long size;
 } model_info;
 
 typedef struct {
@@ -27,7 +32,9 @@ typedef struct {
     size_t n;
 } model_list;
 
-/* Expand a leading "~/" using $HOME. */
+/*
+ * Expand a leading "~/" using $HOME.
+ */
 void expand_home(const char *in, char *out, size_t cap);
 
 int models_scan(const config *c, model_list *out, char *err, size_t errlen);
@@ -39,9 +46,10 @@ int models_resolve(const config *c, const char *want, model_info *out, char *err
 void model_info_free(model_info *m);
 const char *model_kind_name(int kind);
 
-/* Make sure an engine serving m is running and ready. Fills base_url
- * ("http://127.0.0.1:PORT") and the "model" value to send in requests. */
-/* Caller closes the returned lease after inference. */
+/*
+ * Wait for the engine serving m to become ready, then fill in the URL and the model
+ * identifier for the request. Close the returned lease descriptor after inference.
+ */
 int engine_acquire(const config *c, const model_info *m, char *base_url, size_t bcap, char *model_field,
                    size_t mcap, char *err, size_t errlen);
 int engine_ensure(const config *c, const model_info *m, char *base_url, size_t bcap, char *model_field,
@@ -49,7 +57,9 @@ int engine_ensure(const config *c, const model_info *m, char *base_url, size_t b
 /* Stop the engine on c->engine_port if hybrid-llms started it. 0 = stopped or
  * not running. */
 int engine_stop(const config *c, char *err, size_t errlen);
-/* Stop an engine this process started when engine_keep_alive = 0. */
+/*
+ * Stop an engine this process started when engine_keep_alive = 0.
+ */
 void engine_shutdown_owned(const config *c);
 json *engine_status_json(const config *c);
 

@@ -1,4 +1,7 @@
-/* http.h - minimal HTTP/1.1 client (plain http) and server-side helpers. */
+/*
+ * Outbound model requests use libcurl. The daemon uses the socket helpers below
+ * to read one HTTP request and send a response on the accepted connection.
+ */
 #ifndef HYBRID_HTTP_H
 #define HYBRID_HTTP_H
 
@@ -25,9 +28,13 @@ typedef struct {
 int http_read_request(int fd, size_t max_body, int timeout_s, http_req *req);
 void http_req_free(http_req *req);
 
-/* Write a full response with Content-Length. Returns 0 on success. */
+/*
+ * Write a full response with Content-Length. Returns 0 on success.
+ */
 int http_send(int fd, int status, const char *content_type, const char *body, size_t blen);
-/* Write all bytes. Returns 0 on success. */
+/*
+ * Write all bytes. Returns 0 on success.
+ */
 int write_all(int fd, const char *buf, size_t n);
 const char *http_reason(int status);
 

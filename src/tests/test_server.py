@@ -128,6 +128,10 @@ class ServerTest(unittest.TestCase):
             try:
                 wait_for(ready)
                 self.assertEqual(request("GET", "/v1/status", token="bad")[0], 401)
+                bad_args = {"name": "web_search", "arguments": {"limit": 0}}
+                self.assertEqual(request("POST", "/v1/research", bad_args, token="bad")[0], 401)
+                self.assertEqual(request("POST", "/v1/research", bad_args)[0], 400)
+                self.assertEqual(request("GET", "/v1/research")[0], 405)
                 status, body = request("GET", "/v1/models")
                 self.assertEqual(status, 200)
                 ids = [entry["id"] for entry in json.loads(body)["data"]]

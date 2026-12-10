@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "server.h"
+#include "research.h"
 #include "http.h"
 #include "hybrid.h"
 #include "local.h"
@@ -184,6 +185,10 @@ static json *conversation(const json *source, sbuf *system, sbuf *prompt, size_t
     return messages;
 }
 
+/*
+ * Inference has already produced the full answer at this point. For streaming clients,
+ * package it as one content event followed by a stop event and the end-of-stream marker.
+ */
 static void completion(int fd, const char *model, const char *answer, int stream, size_t input,
                        json *metadata)
 {
@@ -322,7 +327,8 @@ static void handle(connection *conn, http_req *req)
     int models = !strcmp(path, "/v1/models") || !strcmp(path, "/models");
     int status = !strcmp(path, "/v1/status"), hybrid = !strcmp(path, "/v1/hybrid");
     int chat = !strcmp(path, "/v1/chat/completions") || !strcmp(path, "/chat/completions");
-    if (!models && !status && !hybrid && !chat) {
+    int research = !strcmp(path, "/v1/research");
+    if (!models && !status && !hybrid && !chat && !research) {
         error_response(fd, 404, "not_found", "Unknown endpoint");
         return;
     }
@@ -344,7 +350,17 @@ static void handle(connection *conn, http_req *req)
         json *body = json_parse(req->body, req->body_len, NULL, 0);
         if (!body || body->t != J_OBJ)
             error_response(fd, 400, "invalid_request_error", "Expected a JSON object");
-        else
+        else if (research) {
+            int code;
+            char *text = research_execute(c, body, &code);
+            if (!code)
+                http_send(fd, 200, "application/json", text, strlen(text));
+            else if (code == -32602)
+                error_response(fd, 400, "invalid_request_error", text);
+            else
+                error_response(fd, 502, "backend_error", text);
+            hybrid_research_free(text);
+        } else
             inference(fd, c, body, chat);
         json_free(body);
     }
@@ -443,6 +459,10 @@ int server_main(const config *c)
     }
     close(fd);
     pthread_mutex_lock(&s.lock);
+    /*
+     * Workers retain a pointer to the listener on this stack. Wait for the final worker to
+     * release its slot before destroying the synchronization objects and returning.
+     */
     while (s.active)
         pthread_cond_wait(&s.drained, &s.lock);
     pthread_mutex_unlock(&s.lock);

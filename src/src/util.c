@@ -82,6 +82,10 @@ void sb_printf(sbuf *s, const char *fmt, ...)
     }
     va_end(args);
 }
+/*
+ * Transfer the backing allocation to the caller and reset the buffer for reuse. An empty
+ * buffer also yields an owned string so callers can use the same cleanup path.
+ */
 char *sb_take(sbuf *s)
 {
     char *p = s->s;
@@ -125,6 +129,11 @@ void str_strip_ansi(char *s)
     }
     *dest = 0;
 }
+/*
+ * Compact the visible spans in place as reasoning blocks are skipped. An opening tag
+ * without a closing tag hides the remaining suffix, which may still contain reasoning
+ * text.
+ */
 void str_strip_think(char *s)
 {
     char *out = s, *start;

@@ -71,6 +71,10 @@ int argv_has(const argvec *a, const char *key)
             return 1;
     return 0;
 }
+/*
+ * Substitution happens after the command template has been split. Spaces in a model path
+ * or prompt therefore remain inside the argument containing the placeholder.
+ */
 void argv_subst(argvec *a, const char *name, const char *value)
 {
     sbuf key = {0};
@@ -232,6 +236,11 @@ int proc_run(char *const argv[], const char *const extra[], const char *input, s
     if (!input || !length)
         release(&stream[0].fd);
     long long deadline = now_ms() + 1000LL * seconds;
+    /*
+     * Poll the input and both output pipes together so a child writing diagnostics can
+     * still make progress while it consumes its input. Continue draining output after the
+     * capture buffers reach their limits.
+     */
     size_t sent = 0;
     int status = 0;
     for (;;) {

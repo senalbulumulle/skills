@@ -1,4 +1,7 @@
-/* server.h - HTTP daemon with an OpenAI-compatible API plus /v1/hybrid. */
+/*
+ * Serve the OpenAI-compatible endpoints and /v1/hybrid using the supplied configuration.
+ * Connection workers share that configuration until the listener drains on shutdown.
+ */
 #ifndef HYBRID_SERVER_H
 #define HYBRID_SERVER_H
 

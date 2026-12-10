@@ -27,6 +27,10 @@ int cloud_parse(const char *name, cloud_id *id)
     return -1;
 }
 
+/*
+ * Each nested CLI inherits a depth counter. Invalid text maps to the largest depth so a
+ * malformed environment value cannot reset the recursion guard.
+ */
 int cloud_depth(void)
 {
     const char *value = getenv("HYBRID_LLMS_DEPTH");
@@ -108,6 +112,11 @@ int cloud_ask(const config *c, cloud_id id, const char *prompt, sbuf *out, char 
                      diagnostic.s ? diagnostic.s : "");
         goto done;
     }
+    /*
+     * A command using {out} writes its final answer to the temporary file. Discard
+     * captured stdout before reading that file because the CLI can also print progress to
+     * stdout.
+     */
     if (path.len) {
         sb_reset(&reply);
         if (read_answer(path.s, c->max_output, &reply, err, cap))

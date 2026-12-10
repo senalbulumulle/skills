@@ -22,6 +22,11 @@ typedef struct {
     {#key, def, offsetof(config, key), sizeof(((config *)0)->key), type, min, max}
 #define STRING(key, def) FIELD(key, def, TEXT, 0, 0)
 #define NUMBER(key, def, lo, hi) FIELD(key, #def, INTEGER, lo, hi)
+/*
+ * Each entry ties a key to its storage in config. Defaults, file settings and environment
+ * overrides share the same conversion routine, and the field width bounds copies into
+ * fixed-size strings.
+ */
 static const setting fields[] = {
     STRING(local_api, "managed"),
     STRING(local_model, ""),
@@ -165,6 +170,11 @@ static int read_settings(config *c, FILE *f, const char *path, char *err, size_t
     return rc;
 }
 
+/*
+ * When the caller supplies a path, a missing file is an error. Otherwise the loader
+ * consults HYBRID_LLMS_CONFIG and then the default locations. Environment overrides are
+ * applied after the file is read.
+ */
 int config_load(config *c, const char *path, char *err, size_t cap)
 {
     if (!path)

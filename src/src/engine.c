@@ -82,6 +82,11 @@ static long long weights(const char *dir)
     return size;
 }
 
+/*
+ * An MLX directory needs both config.json and weight data. For split GGUF models,
+ * discovery lists the first shard as the loadable entry and skips later shards and
+ * projection files.
+ */
 static int classify(const char *path, model_info *m)
 {
     struct stat st;
@@ -179,6 +184,11 @@ int models_resolve(const config *c, const char *want, model_info *m, char *err, 
     model_list list;
     if (models_scan(c, &list, err, cap))
         return -1;
+    /*
+     * Track ties only at the strongest rank seen so far. A later exact match can resolve
+     * an earlier substring tie. With an empty selector, the sorted list supplies the
+     * default.
+     */
     int best = 4;
     size_t selected = 0, tied = 0;
     for (size_t i = 0; i < list.n; ++i) {
@@ -264,6 +274,10 @@ failure:
     return -1;
 }
 
+/*
+ * The state file can outlive the engine process and the OS can reuse its PID. Pair the PID
+ * with its kernel-reported start time before reusing or stopping a recorded engine.
+ */
 static unsigned long long birth(pid_t pid)
 {
 #ifdef __APPLE__

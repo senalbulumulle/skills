@@ -16,3 +16,5 @@ description: Send a request through hybrid-llms so the local language model (fro
 If the tool is missing, tell the user to run `scripts/install.sh` from the hybrid-llms folder and restart Codex. If it errors, call `hybrid_status` and report what it shows.
 
 Done when: the reply came from the `hybrid` tool (or reports its error and status) and includes the summary line.
+
+For research requests, use `web_search`, `cve_lookup` and `local_research` on the `hybrid` MCP server. Review the local draft against the returned source URLs.

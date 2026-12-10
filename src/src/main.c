@@ -3,6 +3,7 @@
 #include "hybrid.h"
 #include "local.h"
 #include "mcp.h"
+#include "research.h"
 #include "server.h"
 
 #include <errno.h>
@@ -21,6 +22,9 @@ static int usage(FILE *f)
           "  local [OPTIONS] [PROMPT...]           Run a prompt with a local model\n"
           "  cloud codex [PROMPT...]               Send a prompt directly to Codex\n"
           "\n"
+          "  research search QUERY [PROVIDER]      Search the web and return sources as JSON\n"
+          "  research cve CVE-ID                   Retrieve a CVE Program record\n"
+          "  research local QUESTION               Research with the configured local model\n"
           "  mcp                                   Serve Codex over stdio\n"
           "  serve [--listen ADDR] [--port N]      Serve the HTTP API\n"
           "  engine start [MODEL]                  Start the managed engine\n"
@@ -138,6 +142,11 @@ static int generate(const config *c, const char *command, int argc, char **args)
                 return usage(stderr);
         }
     }
+    /*
+     * The prompt and the optional context each have their own buffer. If the context
+     * consumes stdin, the command line must supply the prompt because the same stream
+     * cannot be read twice.
+     */
     sbuf prompt = {0}, context = {0};
     int rc = 1;
     if (file && read_text(file, &context))
@@ -171,6 +180,10 @@ static int generate(const config *c, const char *command, int argc, char **args)
         sb_free(&answer);
         goto done;
     }
+    /*
+     * Plain output sends the answer to stdout and the run summary to stderr so pipelines
+     * receive the answer alone. JSON output includes the run details in the result object.
+     */
     hybrid_res result;
     if (hybrid_run(c, &q, &result, err, sizeof err))
         rc = report(err);
@@ -222,10 +235,45 @@ static int engine(const config *c, int argc, char **args)
     return rc ? report(err) : 0;
 }
 
+static int research(const config *cfg, int argc, char **argv)
+{
+    if (argc < 2 || argc > 3)
+        return usage(stderr);
+    const char *tool, *field;
+    if (!strcmp(argv[0], "search")) {
+        tool = "web_search";
+        field = "query";
+    } else if (argc == 2 && !strcmp(argv[0], "cve")) {
+        tool = "cve_lookup";
+        field = "id";
+    } else if (argc == 2 && !strcmp(argv[0], "local")) {
+        tool = "local_research";
+        field = "question";
+    } else
+        return usage(stderr);
+    json *params = json_new_obj(), *args = json_new_obj();
+    json_set_str(params, "name", tool);
+    json_set_str(args, field, argv[1]);
+    if (argc == 3)
+        json_set_str(args, "provider", argv[2]);
+    json_set(params, "arguments", args);
+    int status;
+    char *text = research_execute(cfg, params, &status);
+    if (status)
+        report(text);
+    else
+        puts(text);
+    hybrid_research_free(text);
+    json_free(params);
+    return status == 0 ? 0 : (status == -32602 ? 2 : 1);
+}
+
 static int command(config *c, const char *name, int argc, char **args)
 {
     if (!strcmp(name, "ask") || !strcmp(name, "local") || !strcmp(name, "cloud"))
         return generate(c, name, argc, args);
+    if (!strcmp(name, "research"))
+        return research(c, argc, args);
     if (!strcmp(name, "engine"))
         return engine(c, argc, args);
     if (!strcmp(name, "serve")) {

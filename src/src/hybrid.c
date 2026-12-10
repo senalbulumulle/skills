@@ -99,6 +99,10 @@ static int generate(run *r, int codex, const char *step, const char *instruction
     return rc;
 }
 
+/*
+ * The final line carries the optional cascade score. Remove it only after validating the
+ * entire line so ordinary answer text survives a missing or malformed score.
+ */
 static int confidence(char *draft)
 {
     char *line = strrchr(draft, '\n');
@@ -244,6 +248,11 @@ static int compress(run *r, const char *full, sbuf *answer)
     return rc;
 }
 
+/*
+ * Resolve auto routing from the combined byte lengths of the prompt and context. The
+ * result records the selected strategy so each frontend can report which path handled the
+ * request.
+ */
 int hybrid_run(const config *c, const hybrid_req *q, hybrid_res *result, char *err, size_t cap)
 {
     *result = (hybrid_res){.trace = json_new_arr(), .confidence = -1, .used = q->strat};

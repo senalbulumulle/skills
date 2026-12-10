@@ -2,6 +2,7 @@
 #include "mcp.h"
 #include "hybrid.h"
 #include "local.h"
+#include "research.h"
 
 #include <math.h>
 #include <pthread.h>
@@ -21,6 +22,7 @@ typedef struct {
     session *owner;
     json *request;
     char client[128];
+    int research;
 } job;
 
 static const char *const strategy_values[] = {"auto",         "local",        "cloud",    "cascade",
@@ -94,6 +96,10 @@ static void reply(const json *id, json *value, int code)
     json_free(envelope);
 }
 
+/*
+ * Tool discovery and argument validation use the same field descriptions. Updating a
+ * description here affects the schema a client receives when it lists the available tools.
+ */
 static json *catalog(void)
 {
     json *list = json_new_arr();
@@ -125,6 +131,11 @@ static json *catalog(void)
         json_set(tool, "inputSchema", schema);
         json_push(list, tool);
     }
+    json *research = research_catalog();
+    const json *extra = json_get(research, "tools");
+    for (size_t i = 0; extra && i < extra->len; ++i)
+        json_push(list, json_clone(extra->items[i]));
+    json_free(research);
     return wrapped("tools", list);
 }
 
@@ -222,8 +233,18 @@ static void *run(void *opaque)
     job *j = opaque;
     session *s = j->owner;
     json *params = json_get(j->request, "params");
-    reply(json_get(j->request, "id"),
-          invoke(s->cfg, json_get_str(params, "name"), json_get(params, "arguments"), j->client), 0);
+    const json *id = json_get(j->request, "id");
+    if (j->research) {
+        int status;
+        char *text = research_execute(s->cfg, params, &status);
+        if (status == -32602)
+            reply(id, json_new_str(text), status);
+        else
+            reply(id, tool_result(text, NULL, status != 0), 0);
+        hybrid_research_free(text);
+    } else {
+        reply(id, invoke(s->cfg, json_get_str(params, "name"), json_get(params, "arguments"), j->client), 0);
+    }
     json_free(j->request);
     free(j);
     pthread_mutex_lock(&s->lock);
@@ -240,7 +261,7 @@ static void start_call(session *s, const json *request)
     size_t i = 0, total = sizeof tools / sizeof tools[0];
     while (i < total && name && strcmp(tools[i].name, name))
         ++i;
-    if (!name || i == total || !valid_args(tools[i].fields, json_get(params, "arguments"))) {
+    if (!name || (i < total && !valid_args(tools[i].fields, json_get(params, "arguments")))) {
         reply(id, json_new_str("Unknown tool or invalid arguments"), -32602);
         return;
     }
@@ -252,8 +273,14 @@ static void start_call(session *s, const json *request)
     }
     ++s->active;
     pthread_mutex_unlock(&s->lock);
+    /*
+     * The dispatcher releases the parsed request after dispatch. Give the worker its own
+     * request tree and a snapshot of the client name before the reader handles another
+     * message.
+     */
     job *j = xcalloc(1, sizeof *j);
     j->owner = s;
+    j->research = i == total;
     j->request = json_clone(request);
     snprintf(j->client, sizeof j->client, "%s", s->client);
     pthread_t worker;

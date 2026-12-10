@@ -61,7 +61,9 @@ static void test_json(void)
     CHECK(json_parse("1 2", 3, err, sizeof err) == NULL);
     CHECK(json_parse("01", 2, err, sizeof err) == NULL);
 
-    /* invalid UTF-8 is replaced on output */
+    /*
+     * invalid UTF-8 is replaced on output
+     */
     json *s = json_new_str("ok\xff\xfe");
     char *d = json_dump(s);
     CHECK(strcmp(d, "\"ok\\ufffd\\ufffd\"") == 0);
@@ -136,6 +138,11 @@ static void touch(const char *path, size_t size)
     fclose(f);
 }
 
+/*
+ * Build the discovery fixture with tiny placeholder files. The scanner inspects names and
+ * directory contents, so model classification and selection can be tested without loading
+ * weights.
+ */
 static void test_models(const char *root)
 {
     char p[1024];
@@ -164,7 +171,10 @@ static void test_models(const char *root)
     model_list l;
     char err[512];
     CHECK(models_scan(&c, &l, err, sizeof err) == 0);
-    CHECK(l.n == 3); /* qwen gguf, llama shard 1, mlx folder */
+    /*
+     * qwen gguf, llama shard 1, mlx folder
+     */
+    CHECK(l.n == 3);
     int saw_mlx = 0;
     for (size_t i = 0; i < l.n; i++) {
         CHECK(strstr(l.v[i].name, "mmproj") == NULL);
@@ -186,7 +196,9 @@ static void test_models(const char *root)
     model_info_free(&m);
 }
 
-/* ---------- fake local server ---------- */
+/*
+ * ---------- fake local server ----------
+ */
 
 static int fake_fd = -1;
 static int fake_port = 0;
@@ -237,6 +249,11 @@ static void start_fake(void)
     pthread_detach(th);
 }
 
+/*
+ * Use the loopback server to control the local answer and its confidence line. The cloud
+ * stand-in echoes its input so assertions can inspect exactly which draft or context the
+ * strategy forwarded.
+ */
 static void test_hybrid(void)
 {
     start_fake();
@@ -247,7 +264,10 @@ static void test_hybrid(void)
     snprintf(url, sizeof url, "http://127.0.0.1:%d/v1", fake_port);
     CHECK(config_set(&c, "local_url", url) == 0);
     config_set(&c, "local_model", "fake");
-    config_set(&c, "codex_cmd", "cat"); /* the "cloud" echoes its prompt */
+    /*
+     * the "cloud" echoes its prompt
+     */
+    config_set(&c, "codex_cmd", "cat");
     char err[2048];
 
     sbuf out;
@@ -272,7 +292,9 @@ static void test_hybrid(void)
     r.threshold = -1;
     hybrid_res res;
 
-    /* confident local answer: no escalation */
+    /*
+     * confident local answer: no escalation
+     */
     fake_reply = "4\nCONFIDENCE: 95";
     r.strat = S_CASCADE;
     CHECK(hybrid_run(&c, &r, &res, err, sizeof err) == 0);
@@ -280,20 +302,26 @@ static void test_hybrid(void)
     CHECK(res.confidence == 95 && !res.escalated && res.cloud_chars == 0);
     hybrid_res_free(&res);
 
-    /* unsure local answer: escalates to the cloud (cat echoes the prompt) */
+    /*
+     * unsure local answer: escalates to the cloud (cat echoes the prompt)
+     */
     fake_reply = "5?\nConfidence: 20%";
     CHECK(hybrid_run(&c, &r, &res, err, sizeof err) == 0);
     CHECK(res.escalated && res.confidence == 20);
     CHECK(res.answer && strstr(res.answer, "<local_draft>\n5?\n</local_draft>") != NULL);
     hybrid_res_free(&res);
 
-    /* host mode: low confidence is handed back to the caller */
+    /*
+     * host mode: low confidence is handed back to the caller
+     */
     r.cloud = CLOUD_HOST;
     CHECK(hybrid_run(&c, &r, &res, err, sizeof err) == 0);
     CHECK(!res.escalated && res.needs_host && res.note != NULL);
     hybrid_res_free(&res);
 
-    /* draft-review: cloud sees the draft */
+    /*
+     * draft-review: cloud sees the draft
+     */
     r.cloud = CLOUD_CODEX;
     r.strat = S_DRAFT_REVIEW;
     fake_reply = "draft text";
@@ -301,14 +329,18 @@ static void test_hybrid(void)
     CHECK(res.answer && strstr(res.answer, "<draft>\ndraft text\n</draft>") != NULL);
     hybrid_res_free(&res);
 
-    /* plan-execute: local gets the cloud plan, returns its own text */
+    /*
+     * plan-execute: local gets the cloud plan, returns its own text
+     */
     r.strat = S_PLAN_EXECUTE;
     fake_reply = "final";
     CHECK(hybrid_run(&c, &r, &res, err, sizeof err) == 0);
     CHECK(res.answer && strcmp(res.answer, "final") == 0 && res.trace->len == 2);
     hybrid_res_free(&res);
 
-    /* compress: long context is condensed locally before the cloud call */
+    /*
+     * compress: long context is condensed locally before the cloud call
+     */
     char *big = xmalloc(30001);
     memset(big, 'x', 30000);
     big[30000] = '\0';
@@ -322,21 +354,27 @@ static void test_hybrid(void)
     free(big);
     r.context = NULL;
 
-    /* @hybrid mentions never reach the cloud CLI */
+    /*
+     * @hybrid mentions never reach the cloud CLI
+     */
     r.strat = S_CLOUD;
     r.prompt = "@hybrid say hi";
     CHECK(hybrid_run(&c, &r, &res, err, sizeof err) == 0);
     CHECK(res.answer && strstr(res.answer, "@hybrid") == NULL);
     hybrid_res_free(&res);
 
-    /* recursion guard */
+    /*
+     * recursion guard
+     */
     setenv("HYBRID_LLMS_DEPTH", "1", 1);
     sb_init(&out);
     CHECK(cloud_ask(&c, CLOUD_CODEX, "x", &out, err, sizeof err) != 0);
     sb_free(&out);
     unsetenv("HYBRID_LLMS_DEPTH");
 
-    /* missing CLI is reported, not crashed on */
+    /*
+     * missing CLI is reported, not crashed on
+     */
     config_set(&c, "codex_cmd", "definitely-not-a-real-cli-xyz");
     sb_init(&out);
     CHECK(cloud_ask(&c, CLOUD_CODEX, "x", &out, err, sizeof err) != 0 && strstr(err, "not found") != NULL);

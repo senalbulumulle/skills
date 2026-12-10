@@ -1,4 +1,7 @@
-/* cloud.h - run Codex headlessly. */
+/*
+ * Run Codex as a child process for cloud generation. The host provider returns
+ * work to the calling session through the hybrid strategy layer.
+ */
 #ifndef HYBRID_CLOUD_H
 #define HYBRID_CLOUD_H
 
@@ -10,10 +13,14 @@
 
 typedef enum { CLOUD_NONE = 0, CLOUD_HOST, CLOUD_CODEX } cloud_id;
 
-/* "host", "codex", "none". Returns 0 on success. */
+/*
+ * "host", "codex", "none". Returns 0 on success.
+ */
 int cloud_parse(const char *s, cloud_id *out);
 const char *cloud_name(cloud_id id);
-/* Current nesting depth from HYBRID_LLMS_DEPTH. */
+/*
+ * Current nesting depth from HYBRID_LLMS_DEPTH.
+ */
 int cloud_depth(void);
 
 /* Ask a cloud CLI. prompt goes to stdin unless the command uses {prompt}.

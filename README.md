@@ -54,3 +54,7 @@ Here are the benefits.
 ```
 /Users/$USER/Documents/Models
 ```
+
+## Rust research tools for Codex and hybrid-llms
+
+[Build and use the research MCP server](src/research/README.md) to search the web, look up defensive CVE information, or delegate a search and first draft to a local model.

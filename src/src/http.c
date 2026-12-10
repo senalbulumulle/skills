@@ -17,6 +17,11 @@ static pthread_once_t once = PTHREAD_ONCE_INIT;
 static CURLcode curl_ready;
 static void init_curl(void) { curl_ready = curl_global_init(CURL_GLOBAL_DEFAULT); }
 
+/*
+ * libcurl invokes this callback for each response fragment. Returning zero for a fragment
+ * that would exceed the capture limit aborts the transfer and propagates a transport
+ * error.
+ */
 static size_t receive(char *data, size_t size, size_t count, void *dest)
 {
     sbuf *response = dest;
@@ -217,6 +222,11 @@ int http_read_request(int fd, size_t limit, int timeout, http_req *req)
     while (!end) {
         if ((rc = read_block(fd, block, sizeof block, deadline, &n)))
             goto done;
+        /*
+         * The four-byte header delimiter can straddle two reads. Resume the search three
+         * bytes before the old end, then retain any bytes after the delimiter as the
+         * beginning of the body.
+         */
         size_t start = raw.len > 3 ? raw.len - 3 : 0;
         sb_append(&raw, block, n);
         end = strstr(raw.s + start, "\r\n\r\n");

@@ -1,4 +1,6 @@
-/* local.h - talk to the local language model. */
+/*
+ * local.h - talk to the local language model.
+ */
 #ifndef HYBRID_LOCAL_H
 #define HYBRID_LOCAL_H
 
@@ -15,9 +17,14 @@ int local_chat(const config *c, const json *messages, const char *model, sbuf *o
                size_t mucap, char *err, size_t errlen);
 int local_simple(const config *c, const char *system, const char *prompt, const char *model, sbuf *out,
                  char *model_used, size_t mucap, char *err, size_t errlen);
-/* Status object: backend, reachable, models. */
+/*
+ * Status object: backend, reachable, models.
+ */
 json *local_status_json(const config *c);
-/* JSON array of available local model names. */
+/*
+ * Return an owned array of model objects. Every entry has a name, and managed entries
+ * also include the model kind and size. A discovery failure returns NULL.
+ */
 json *local_models_json(const config *c, char *err, size_t errlen);
 
 #endif
