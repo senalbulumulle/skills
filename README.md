@@ -10,10 +10,6 @@ and accurately.
 
 
 
-## Features
-- the ability to deep research for better results for deep low level development success 
-
-
 
 
 
@@ -27,8 +23,8 @@ and accurately.
 
 
 ## ideal
-
-
+- the ability to deep research for better results for deep low level development success 
+- deep research CVE issues with MCP
 
 
 ## the obstacles
