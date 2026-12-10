@@ -8,6 +8,15 @@ Hybrid-LLM is a idea where local language models communicate
 with Cloud Language Models for solving problems efficiently
 and accurately.
 
+
+
+## Features
+- the ability to deep research for better results for deep low level development success 
+
+
+
+
+
 ## languages based on
 - C
 
