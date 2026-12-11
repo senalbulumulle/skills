@@ -1,7 +1,7 @@
 #!/bin/sh
 # install.sh - build hybrid-llms and register its MCP server with Codex.
 #
-# Usage: scripts/install.sh [--prefix DIR] [--only codex] [--no-build]
+# Usage: scripts/install.sh [--prefix DIR] [--only codex] [--no-build] [--codex-shell zsh|fish]
 #
 # Each CLI is configured only if it is installed (or its config folder exists).
 # Files that get edited are backed up as *.bak first. Undo with scripts/uninstall.sh.
@@ -10,11 +10,18 @@ set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 PREFIX="$HOME/.local"
 BUILD=1
+SHELL_INTEGRATION=
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --prefix) PREFIX=$2; shift 2 ;;
     --only) [ "$2" = codex ] || { echo "only codex is supported" >&2; exit 2; }; shift 2 ;;
+    --codex-shell)
+      case "${2:-}" in
+        zsh|fish) SHELL_INTEGRATION=$2 ;;
+        *) echo "supported shells: zsh, fish" >&2; exit 2 ;;
+      esac
+      shift 2 ;;
     --no-build) BUILD=0; shift ;;
     -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
     *) echo "install.sh: unknown option $1" >&2; exit 2 ;;
@@ -51,8 +58,24 @@ case ":$PATH:" in *":$PREFIX/bin:"*) ;; *) say "note: add $PREFIX/bin to PATH" ;
 # ---------- Codex ----------
 if have codex || [ -d "${CODEX_HOME:-$HOME/.codex}" ]; then
   CODEX_DIR="${CODEX_HOME:-$HOME/.codex}"
+  if [ ! -f "$CODEX_DIR/skills/hybrid/SKILL.md" ]; then
+    mkdir -p "$CODEX_DIR/skills/hybrid"
+    install -m 0644 "$ROOT/integrations/skills/hybrid/SKILL.md" "$CODEX_DIR/skills/hybrid/SKILL.md"
+    touch "$CODEX_DIR/skills/hybrid/.installed-by-hybrid-llms"
+  fi
   "$PY" "$HELPER" codex-add "$CODEX_DIR/config.toml" "$BIN"
   say "codex: registered the hybrid MCP server in $CODEX_DIR/config.toml"
+fi
+
+if [ -n "$SHELL_INTEGRATION" ]; then
+  have tmux || { echo "Install tmux to enable the interactive hybrid display" >&2; exit 1; }
+  [ -x "$PREFIX/bin/hybrid-codex" ] && [ -x "$PREFIX/bin/hybrid-tui" ] || exit 1
+  case "$SHELL_INTEGRATION" in
+    zsh) shell_config="${ZDOTDIR:-$HOME}/.zshrc" ;;
+    fish) shell_config="${XDG_CONFIG_HOME:-$HOME/.config}/fish/functions/codex.fish" ;;
+  esac
+  "$PY" "$ROOT/scripts/codex_shell.py" "$shell_config" "$PREFIX/bin/hybrid-codex"
+  say "enabled the hybrid display for interactive $SHELL_INTEGRATION sessions"
 fi
 
 say "done. Restart open Codex sessions to load the hybrid MCP server"

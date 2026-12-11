@@ -22,7 +22,17 @@ BIN="$PREFIX/bin/hybrid-llms"
 
 CODEX_DIR="${CODEX_HOME:-$HOME/.codex}"
 [ -f "$CODEX_DIR/config.toml" ] && "$PY" "$HELPER" codex-remove "$CODEX_DIR/config.toml"
+skill="$CODEX_DIR/skills/hybrid"
+if [ -f "$skill/.installed-by-hybrid-llms" ]; then
+  if cmp -s "$ROOT/integrations/skills/hybrid/SKILL.md" "$skill/SKILL.md"; then
+    rm -f "$skill/SKILL.md"
+  fi
+  rm -f "$skill/.installed-by-hybrid-llms"
+  rmdir "$skill" 2>/dev/null || true
+fi
 say "codex: removed"
 
-rm -f "$BIN"
+"$PY" "$ROOT/scripts/codex_shell.py" "${ZDOTDIR:-$HOME}/.zshrc"
+"$PY" "$ROOT/scripts/codex_shell.py" "${XDG_CONFIG_HOME:-$HOME/.config}/fish/functions/codex.fish"
+rm -f "$BIN" "$PREFIX/bin/hybrid-codex" "$PREFIX/bin/hybrid-tui"
 say "removed $BIN (config kept in $HOME/.config/hybrid-llms)"

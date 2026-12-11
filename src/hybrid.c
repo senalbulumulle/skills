@@ -66,6 +66,8 @@ static int generate(run *r, int codex, const char *step, const char *instruction
     int rc;
     long long start = now_ms();
     size_t in;
+    if (r->req->progress)
+        r->req->progress(r->req->progress_context, codex ? "Started cloud step" : "Started local step", step);
     if (codex) {
         sb_puts(&prompt, "Answer directly without calling the hybrid server.\n");
         section(&prompt, "instructions", system.s);
@@ -83,6 +85,8 @@ static int generate(run *r, int codex, const char *step, const char *instruction
                           r->cap);
         r->res->local_chars += in + out->len;
     }
+    if (r->req->progress)
+        r->req->progress(r->req->progress_context, rc ? "Failed step" : "Finished step", step);
     json *event = json_new_obj();
     json_set_str(event, "step", step);
     json_set_str(event, "backend", codex ? "cloud" : "local");
@@ -268,6 +272,8 @@ int hybrid_run(const config *c, const hybrid_req *q, hybrid_res *result, char *e
         result->used = strlen(q->prompt) + (q->context ? strlen(q->context) : 0) > c->compress_threshold
                            ? S_COMPRESS
                            : S_CASCADE;
+    if (q->progress)
+        q->progress(q->progress_context, "Selected strategy", strategy_name(result->used));
     int rc;
     switch (result->used) {
     case S_LOCAL:

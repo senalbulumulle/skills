@@ -10,6 +10,14 @@ build/hybrid-llms help
 
 Run `scripts/install.sh` to install the executable and register it with Codex. See the [codebase guide](PLANS.md) for the source layout, model backends and verification steps.
 
+## Hybrid task screen in Codex
+
+With tmux installed, enable the shell where you type `codex`. Run `scripts/install.sh --codex-shell fish` for Fish or `scripts/install.sh --codex-shell zsh` for zsh. If your login shell starts Fish, choose Fish. Open a fresh terminal, start `codex`, and submit `$hybrid` with your request. The Rust screen uses the [task concept](docs/concepts/hybrid-task.png) for its lettering and silk texture. Click **More Details** or press Enter to see timestamped routing, model steps, and Codex activity. Esc returns from the logs to the spinner. Esc on the spinner dismisses the view early.
+
+Codex runs in its own terminal inside a private tmux session. The local host observes the submitted skill and matching turn through the Codex app-server protocol. It switches back for approvals and user input and closes the view when the turn completes, fails, or is interrupted. Live logs contain event metadata and use UTC timestamps. Terminal dimensions, font and truecolor support determine the rendered detail.
+
+The installer registers the global MCP server and installs the skill if needed. The shell function routes local interactive sessions through the host. Noninteractive commands, remote connections and explicit `--no-daemon` sessions use the original CLI. Use the installed `hybrid-codex` launcher directly in other shells. `scripts/uninstall.sh` removes the integration.
+
 This particular branch is officially intended and contained
 the hybrid llm components. 
 
@@ -26,7 +34,7 @@ and accurately.
 ## Implementation languages
 
 - C for the application and model orchestration
-- Rust for research tools
+- Rust for research tools and the Ratatui/Crossterm terminal interface
 
 
 ## priority

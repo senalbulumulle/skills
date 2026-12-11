@@ -35,6 +35,8 @@ typedef struct {
     const char *context;
     const char *local_model;
     int threshold;
+    void (*progress)(const void *context, const char *action, const char *detail);
+    const void *progress_context;
 } hybrid_req;
 
 typedef struct {

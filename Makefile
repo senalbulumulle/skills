@@ -22,7 +22,12 @@ BIN  := build/hybrid-llms
 
 .PHONY: all clean install uninstall test debug check
 
-all: $(BIN)
+TUI := build/tui/release/hybrid-tui
+
+all: $(BIN) $(TUI)
+
+$(TUI): tui/Cargo.toml tui/Cargo.lock $(wildcard tui/src/*.rs) docs/concepts/hybrid-task.png | build
+	cargo build --locked --release --manifest-path tui/Cargo.toml --target-dir build/tui
 
 build:
 	mkdir -p build
@@ -49,18 +54,21 @@ debug: clean
 build/test_units: tests/test_units.c $(OBJS) $(RUSTLIB)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS) $(LDLIBS)
 
-test: $(BIN) build/test_units
+test: $(BIN) $(TUI) build/test_units
+	cargo test --locked --manifest-path tui/Cargo.toml --target-dir build/tui
 	cargo test --locked --manifest-path research/Cargo.toml
 	./build/test_units
 	sh tests/test_mcp.sh ./$(BIN)
 	python3 tests/test_server.py ./$(BIN)
+	python3 tests/test_tui.py ./$(TUI)
 
-install: $(BIN)
+install: $(BIN) $(TUI)
 	mkdir -p "$(BINDIR)"
 	install -m 0755 $(BIN) "$(BINDIR)/hybrid-llms"
+	install -m 0755 $(TUI) scripts/hybrid-codex "$(BINDIR)/"
 
 uninstall:
-	rm -f "$(BINDIR)/hybrid-llms"
+	rm -f "$(BINDIR)/hybrid-llms" "$(BINDIR)/hybrid-tui" "$(BINDIR)/hybrid-codex"
 
 clean:
 	rm -rf build

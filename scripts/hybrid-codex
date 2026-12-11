@@ -1,0 +1,42 @@
+#!/bin/sh
+# A private tmux server gives the two frontends separate terminals. Commands
+# that do not launch the local interactive CLI go directly to the real Codex.
+set -eu
+cli=$(command -v codex)
+if [ ! -t 0 ] || [ ! -t 1 ] || [ -n "${HYBRID_CODEX_HOSTED:-}" ]; then exec "$cli" "$@"; fi
+skip=0
+for arg do
+  if [ "$skip" = 1 ]; then skip=0; continue; fi
+  case "$arg" in
+    -h|--help|-V|--version|--remote|--remote=*|--cloud|--no-daemon) exec "$cli" "$@" ;;
+    -c|--config|--enable|--disable|-p|--profile|-m|--model|-C|--cd|-s|--sandbox|-a|--ask-for-approval|-i|--image|--local-provider|--env|--add-dir) skip=1 ;;
+    -*) ;;
+    resume|fork) break ;;
+    agents|exec|e|review|login|logout|mcp|plugin|app-server|remote-control|app|completion|update|doctor|sandbox|debug|queue|archive|unarchive|delete|migrate-rollouts|migrate-nfs-db|exec-server|features|help) exec "$cli" "$@" ;;
+    *) break ;;
+  esac
+done
+if ! command -v tmux >/dev/null 2>&1; then
+  echo 'Hybrid display requires tmux. Opening the regular Codex terminal.' >&2
+  exec "$cli" "$@"
+fi
+bin=$(cd "$(dirname "$0")" && pwd)/hybrid-tui
+dir=$(mktemp -d /tmp/hybrid-terminal-XXXXXXXX)
+cleanup() {
+  tmux -S "$dir/tmux" kill-server 2>/dev/null || true
+  rm -rf "$dir"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 143' TERM
+cat > "$dir/tmux.conf" <<'EOF'
+set -g status off
+set -g prefix None
+set -g mouse on
+set -g default-terminal tmux-256color
+set -as terminal-features ',xterm*:RGB,tmux*:RGB'
+EOF
+unset TMUX TMUX_PANE
+export HYBRID_CODEX_HOSTED=1
+export HYBRID_CODEX_RUNTIME="$dir"
+tmux -f "$dir/tmux.conf" -S "$dir/tmux" new-session -s codex -- "$bin" host "$cli" "$@"

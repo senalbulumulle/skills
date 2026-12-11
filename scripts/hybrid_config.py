@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import sys
+import tempfile
 
 BEGIN = "<!-- hybrid-llms:begin -->"
 END = "<!-- hybrid-llms:end -->"
@@ -32,10 +33,19 @@ def write(path, text, original):
     if original is not None:
         shutil.copy2(path, path + ".bak")
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(text)
-    os.replace(tmp, path)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8",
+                                     dir=os.path.dirname(os.path.abspath(path)),
+                                     delete=False) as f:
+        try:
+            f.write(text)
+            f.flush()
+            if original is not None:
+                shutil.copymode(path, f.name)
+            os.replace(f.name, path)
+        finally:
+            if os.path.exists(f.name):
+                os.unlink(f.name)
+
 
 
 def toml_str(s):
@@ -57,6 +67,26 @@ def codex_strip(text):
 
 def codex_add(path, binary):
     original = read(path)
+    # Updating the executable must preserve the user's tool approval policies,
+    # disabled tools, environment entries and other server-specific settings.
+    header = r'^[ \t]*\[[ \t]*mcp_servers[ \t]*\.[ \t]*(?:hybrid|"hybrid")[ \t]*\][ \t]*(?:#[^\n]*)?(?:\n|$)'
+    existing = re.search(header, original or "", re.M)
+    if existing:
+        start = existing.end()
+        tail = original[start:]
+        next_header = re.search(r"^[ \t]*\[", tail, re.M)
+        end = start + next_header.start() if next_header else len(original)
+        body = original[start:end]
+        command = "command = " + toml_str(binary)
+        pattern = re.compile(r"^[ \t]*command[ \t]*=.*$", re.M)
+        body = pattern.sub(lambda _: command, body, count=1) if pattern.search(body) else command + "\n" + body
+        if not re.search(r"^[ \t]*args[ \t]*=", body, re.M):
+            body += '\nargs = ["mcp"]\n'
+        prefix = original[:start]
+        if not prefix.endswith("\n"):
+            prefix += "\n"
+        write(path, prefix + body + original[end:], original)
+        return
     text = codex_strip(original or "")
     block = (
         "[mcp_servers.hybrid]\n"

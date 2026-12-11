@@ -4,11 +4,15 @@
 #include "local.h"
 #include "research.h"
 
+#include <fcntl.h>
 #include <math.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
 
 typedef struct {
     const config *cfg;
@@ -170,7 +174,32 @@ static int valid_args(const field *fields, const json *args)
     return !args || seen == args->len;
 }
 
-static json *invoke(const config *c, const char *name, const json *args, const char *client)
+/* Optional per-launch, thread-scoped metadata channel to the local terminal.
+ * A closed view or a full socket must never delay a model call. */
+static void terminal_progress(const void *context, const char *action, const char *detail)
+{
+    const char *path = getenv("HYBRID_TUI_EVENTS");
+    struct sockaddr_un addr = {.sun_family = AF_UNIX};
+    if (!path || !context || strlen(path) >= sizeof addr.sun_path)
+        return;
+    int fd = socket(AF_UNIX, SOCK_DGRAM, 0);
+    if (fd < 0)
+        return;
+    if (fcntl(fd, F_SETFD, FD_CLOEXEC) >= 0 && fcntl(fd, F_SETFL, O_NONBLOCK) >= 0) {
+        snprintf(addr.sun_path, sizeof addr.sun_path, "%s", path);
+        json *msg = json_new_obj();
+        json_set_str(msg, "threadId", context);
+        json_set_str(msg, "action", action);
+        json_set_str(msg, "detail", detail);
+        char *line = json_dump(msg);
+        (void)sendto(fd, line, strlen(line), 0, (struct sockaddr *)&addr, sizeof addr);
+        free(line);
+        json_free(msg);
+    }
+    close(fd);
+}
+
+static json *invoke(const config *c, const char *name, const json *args, const char *client, const json *meta)
 {
     const char *prompt = json_get_str(args, "prompt");
     char err[1024] = "";
@@ -180,6 +209,10 @@ static json *invoke(const config *c, const char *name, const json *args, const c
                           .context = json_get_str(args, "context"),
                           .local_model = json_get_str(args, "local_model"),
                           .threshold = (int)json_get_num(args, "threshold", -1)};
+        if (getenv("HYBRID_TUI_EVENTS") && json_get_str(meta, "threadId")) {
+            req.progress = terminal_progress;
+            req.progress_context = json_get_str(meta, "threadId");
+        }
         const char *strategy_arg = json_get_str(args, "strategy"), *cloud = json_get_str(args, "cloud");
         strategy_parse(strategy_arg ? strategy_arg : c->default_strategy, &req.strat);
         cloud_parse(cloud ? cloud : c->mcp_cloud, &req.cloud);
@@ -243,7 +276,8 @@ static void *run(void *opaque)
             reply(id, tool_result(text, NULL, status != 0), 0);
         hybrid_research_free(text);
     } else {
-        reply(id, invoke(s->cfg, json_get_str(params, "name"), json_get(params, "arguments"), j->client), 0);
+        reply(id, invoke(s->cfg, json_get_str(params, "name"), json_get(params, "arguments"),
+                         j->client, json_get(params, "_meta")), 0);
     }
     json_free(j->request);
     free(j);

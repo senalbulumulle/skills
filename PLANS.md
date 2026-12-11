@@ -4,7 +4,7 @@
 
 This guide describes the `hybrid-llm` branch. The application is `hybrid-llms`. It coordinates local inference with Codex and exposes web and CVE research through a CLI, an MCP server and an HTTP API. The C application links the Rust research library into one executable. Paths and commands below are relative to the repository root.
 
-The repository root is the application root. The C sources live in `src/`, the Rust crate in `research/`, and the install scripts in `scripts/`.
+The repository root is the application root. The C sources live in `src/`, the Rust crates in `research/` and `tui/`, and the install scripts in `scripts/`.
 
 ## Find the code for a task
 
@@ -20,6 +20,7 @@ The repository root is the application root. The C sources live in `src/`, the R
 | Change the language boundary | `src/research.c`, `src/research.h`, `research/src/ffi.rs` | C calls into Rust and the callback from Rust to the configured local model |
 | Change standalone research behavior | `research/src/main.rs` | Research-only stdio MCP server and CLI for earlier standalone clients |
 | Change shared infrastructure | `src/json.c`, `src/http.c`, `src/proc.c`, `src/util.c` | JSON ownership and serialization, HTTP I/O, process execution and bounded capture, string buffers and logging |
+| Change the Codex task screen | `tui/src/`, `scripts/hybrid-codex` | Rust terminal renderer, Codex turn notifications and private terminal session |
 | Change installation or Codex registration | `scripts/` | Install/uninstall scripts and Codex MCP configuration edits |
 | Find usage and project context | `README.md`, `PROMPT.md`, `research/README.md` | Branch goals, application overview, maintainer handoff and research examples |
 
