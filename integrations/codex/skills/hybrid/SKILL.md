@@ -13,7 +13,7 @@ description: Send a request through hybrid-llms so the local language model (fro
 3. If the result reports needs_host_review, check the answer and fix it.
 4. Reply with the answer and the `[hybrid]` summary line.
 
-If the tool is missing, tell the user to run `scripts/install.sh` from the hybrid-llms folder and restart Codex. If it errors, call `hybrid_status` and report what it shows.
+If the tool is missing, tell the user to run `scripts/install.sh` from the repository root and restart Codex. If it errors, call `hybrid_status` and report what it shows.
 
 Done when: the reply came from the `hybrid` tool (or reports its error and status) and includes the summary line.
 

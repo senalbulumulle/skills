@@ -2,26 +2,26 @@
 
 ## Scope
 
-This guide describes the integrated working tree of the `hybrid-llm` branch. The application is `hybrid-llms`. It coordinates local inference with Codex and exposes web and CVE research through a CLI, an MCP server and an HTTP API. The C application links the Rust research library into one executable. Paths and commands below are relative to the repository root.
+This guide describes the `hybrid-llm` branch. The application is `hybrid-llms`. It coordinates local inference with Codex and exposes web and CVE research through a CLI, an MCP server and an HTTP API. The C application links the Rust research library into one executable. Paths and commands below are relative to the repository root.
 
-For a fresh checkout, run `git ls-files src/research/Cargo.toml src/src/research.c`. Both paths are present in a revision containing the Rust integration. If they are missing, the research sections describe the integration to bring into that checkout.
+The repository root is the application root. The C sources live in `src/`, the Rust crate in `research/`, and the install scripts in `scripts/`.
 
 ## Find the code for a task
 
 | Task | Start here | What it owns |
 | --- | --- | --- |
-| Build or package the application | `src/Makefile`, `src/research/Cargo.toml`, `src/research/Cargo.lock` | C compilation, locked Rust static library build, final link, test and install targets |
-| Add or change a CLI command | `src/src/main.c` | Argument parsing, stdin handling, model and engine commands, output and exit status |
-| Change routing or host review | `src/src/hybrid.c`, `src/src/hybrid.h` | Strategy selection, fallbacks, run trace, estimated token counts and review handoff |
-| Change a model backend | `src/src/local.c`, `src/src/engine.c`, `src/src/cloud.c` | Local API requests, managed GGUF/MLX discovery and process ownership, separate Codex CLI calls |
-| Change a setting | `src/src/config.c`, `src/src/config.h`, `src/config.example` | Defaults, file loading, environment overrides, validation and sample configuration |
-| Change a client interface | `src/src/mcp.c`, `src/src/server.c` | MCP discovery, prompts and concurrent calls, HTTP routing, authentication and response formats |
-| Change a research tool | `src/research/src/lib.rs`, `src/research/src/research.rs` | Shared tool catalog and dispatcher, local research workflow, provider requests and result parsing |
-| Change the language boundary | `src/src/research.c`, `src/src/research.h`, `src/research/src/ffi.rs` | C calls into Rust and the callback from Rust to the configured local model |
-| Change standalone research behavior | `src/research/src/main.rs` | Research-only stdio MCP server and CLI for earlier standalone clients |
-| Change shared infrastructure | `src/src/json.c`, `src/src/http.c`, `src/src/proc.c`, `src/src/util.c` | JSON ownership and serialization, HTTP I/O, process execution and bounded capture, string buffers and logging |
-| Change installation or Codex instructions | `src/scripts/`, `src/integrations/` | Install/uninstall scripts, configuration edits, the hybrid skill and instructions copied into Codex |
-| Find usage and project context | `README.md`, `src/README.md`, `src/PROMPT.md`, `src/research/README.md` | Branch goals, application overview, maintainer handoff and research examples |
+| Build or package the application | `Makefile`, `research/Cargo.toml`, `research/Cargo.lock` | C compilation, locked Rust static library build, final link, test and install targets |
+| Add or change a CLI command | `src/main.c` | Argument parsing, stdin handling, model and engine commands, output and exit status |
+| Change routing or host review | `src/hybrid.c`, `src/hybrid.h` | Strategy selection, fallbacks, run trace, estimated token counts and review handoff |
+| Change a model backend | `src/local.c`, `src/engine.c`, `src/cloud.c` | Local API requests, managed GGUF/MLX discovery and process ownership, separate Codex CLI calls |
+| Change a setting | `src/config.c`, `src/config.h`, `config.example` | Defaults, file loading, environment overrides, validation and sample configuration |
+| Change a client interface | `src/mcp.c`, `src/server.c` | MCP discovery, prompts and concurrent calls, HTTP routing, authentication and response formats |
+| Change a research tool | `research/src/lib.rs`, `research/src/research.rs` | Shared tool catalog and dispatcher, local research workflow, provider requests and result parsing |
+| Change the language boundary | `src/research.c`, `src/research.h`, `research/src/ffi.rs` | C calls into Rust and the callback from Rust to the configured local model |
+| Change standalone research behavior | `research/src/main.rs` | Research-only stdio MCP server and CLI for earlier standalone clients |
+| Change shared infrastructure | `src/json.c`, `src/http.c`, `src/proc.c`, `src/util.c` | JSON ownership and serialization, HTTP I/O, process execution and bounded capture, string buffers and logging |
+| Change installation or Codex instructions | `scripts/`, `integrations/` | Install/uninstall scripts, configuration edits, the hybrid skill and instructions copied into Codex |
+| Find usage and project context | `README.md`, `PROMPT.md`, `research/README.md` | Branch goals, application overview, maintainer handoff and research examples |
 
 ## Trace a request
 
@@ -49,18 +49,18 @@ For dependency research, identify the deployed version and reachable API first. 
 Run the following from the repository root. The integrated build needs a C11 compiler, POSIX threads, libcurl, Cargo and the native build tools for the locked Rust dependencies. Python 3 runs the HTTP integration tests.
 
 ```sh
-make -C src
-src/build/hybrid-llms help
-make -C src check test
+make
+build/hybrid-llms help
+make check test
 ```
 
 | Change under review | Verification |
 | --- | --- |
-| Core C behavior | `src/tests/test_units.c` exercises the C implementation. `make -C src check` also compiles the C sources with warnings treated as errors. |
-| MCP names, schemas or error handling | `src/tests/test_mcp.sh` drives the integrated executable over stdio. `src/research/tests/stdio.rs` exercises the standalone Rust server. Keep stdout reserved for protocol messages. |
-| HTTP or engine lifecycle | `src/tests/test_server.py` drives HTTP routes, Codex subprocess handoff and concurrent managed-engine requests with test backends. |
-| Research providers or FFI | Run the Rust tests through `make -C src test`. Check a provider fixture and the integrated entry point affected by the change. Release Rust-owned output through `hybrid_research_free`. |
-| Install behavior | `make -C src install` installs the binary. `src/scripts/install.sh` also registers the server and installs Codex instructions. Exercise installation and removal in an isolated user configuration. |
+| Core C behavior | `tests/test_units.c` exercises the C implementation. `make check` also compiles the C sources with warnings treated as errors. |
+| MCP names, schemas or error handling | `tests/test_mcp.sh` drives the integrated executable over stdio. `research/tests/stdio.rs` exercises the standalone Rust server. Keep stdout reserved for protocol messages. |
+| HTTP or engine lifecycle | `tests/test_server.py` drives HTTP routes, Codex subprocess handoff and concurrent managed-engine requests with test backends. |
+| Research providers or FFI | Run the Rust tests through `make test`. Check a provider fixture and the integrated entry point affected by the change. Release Rust-owned output through `hybrid_research_free`. |
+| Install behavior | `make install` installs the binary. `scripts/install.sh` also registers the server and installs Codex instructions. Exercise installation and removal in an isolated user configuration. |
 
 ## Proposed next work
 

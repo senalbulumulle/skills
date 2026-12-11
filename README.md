@@ -1,4 +1,14 @@
-# skills
+# Hybrid-LLM
+
+Hybrid-LLM pairs local models with Codex through the CLI, MCP and HTTP. From the repository root, build and run the test suites with
+
+```sh
+make
+make check test
+build/hybrid-llms help
+```
+
+Run `scripts/install.sh` to install the executable and register it with Codex. See the [codebase guide](PLANS.md) for the source layout, model backends and verification steps.
 
 This particular branch is officially intended and contained
 the hybrid llm components. 
@@ -13,8 +23,10 @@ and accurately.
 
 
 
-## languages based on
-- C
+## Implementation languages
+
+- C for the application and model orchestration
+- Rust for research tools
 
 
 ## priority
@@ -57,4 +69,4 @@ Here are the benefits.
 
 ## Rust research tools for Codex and hybrid-llms
 
-[Build and use the research MCP server](src/research/README.md) to search the web, look up defensive CVE information, or delegate a search and first draft to a local model.
+[Build and use the research MCP server](research/README.md) to search the web, look up defensive CVE information, or delegate a search and first draft to a local model.

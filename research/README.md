@@ -7,11 +7,11 @@ The hybrid-llms executable links the Rust research library at build time. Its CL
 Install Cargo, a C compiler, CMake and libcurl. From the repository root run
 
 ```sh
-src/scripts/install.sh
+scripts/install.sh
 codex mcp get hybrid
 ```
 
-The installer builds one executable and registers `hybrid-llms mcp` with Codex. A new Codex session discovers the research and inference tools under `hybrid`. To build without installing, run `make -C src` and use `src/build/hybrid-llms`. To remove the installed executable and registration, run `src/scripts/uninstall.sh`.
+The installer builds one executable and registers `hybrid-llms mcp` with Codex. A new Codex session discovers the research and inference tools under `hybrid`. To build without installing, run `make` and use `build/hybrid-llms`. To remove the installed executable and registration, run `scripts/uninstall.sh`.
 
 ## Tools
 
@@ -40,4 +40,4 @@ The HTTP route uses the server's existing bearer-token setting. The standalone C
 
 > Research whether [dependency and deployed version] needs a patch or a replacement for [CVE or engineering issue]. Use cve_lookup for the published record. Ask local_research to investigate one focused question, then use web_search for upstream advisories, release notes and API documentation. Verify the draft against primary sources. Identify affected versions, reachable interfaces, available fixes and missing evidence. Compare an upstream upgrade with a narrowly scoped Rust or C replacement. Explain which failure condition each option addresses, the ABI and behavior it must preserve, and how to verify it with compatibility and regression tests. Cite URLs for each material finding.
 
-For general research, ask local_research for an initial draft and use web_search for follow-up questions. To run the offline protocol and parsing tests, use `cargo test --manifest-path src/research/Cargo.toml --locked`.
+For general research, ask local_research for an initial draft and use web_search for follow-up questions. To run the offline protocol and parsing tests, use `cargo test --manifest-path research/Cargo.toml --locked`.
