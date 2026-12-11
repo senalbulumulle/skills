@@ -1,5 +1,5 @@
 #!/bin/sh
-# install.sh - build hybrid-llms and register @hybrid with Codex.
+# install.sh - build hybrid-llms and register its MCP server with Codex.
 #
 # Usage: scripts/install.sh [--prefix DIR] [--only codex] [--no-build]
 #
@@ -28,7 +28,6 @@ BIN="$PREFIX/bin/hybrid-llms"
 PY=python3
 have "$PY" || { echo "install.sh: python3 is required to edit CLI configs" >&2; exit 1; }
 HELPER="$ROOT/scripts/hybrid_config.py"
-BLOCK="$ROOT/integrations/instructions.md"
 
 if [ "$BUILD" = 1 ]; then
   say "building"
@@ -52,12 +51,9 @@ case ":$PATH:" in *":$PREFIX/bin:"*) ;; *) say "note: add $PREFIX/bin to PATH" ;
 # ---------- Codex ----------
 if have codex || [ -d "${CODEX_HOME:-$HOME/.codex}" ]; then
   CODEX_DIR="${CODEX_HOME:-$HOME/.codex}"
-  mkdir -p "$CODEX_DIR/skills/hybrid"
   "$PY" "$HELPER" codex-add "$CODEX_DIR/config.toml" "$BIN"
-  cp "$ROOT/integrations/codex/skills/hybrid/SKILL.md" "$CODEX_DIR/skills/hybrid/SKILL.md"
-  "$PY" "$HELPER" block-set "$CODEX_DIR/AGENTS.md" "$BLOCK"
-  say "codex: added [mcp_servers.hybrid] to $CODEX_DIR/config.toml, skill \$hybrid, and @hybrid instructions"
+  say "codex: registered the hybrid MCP server in $CODEX_DIR/config.toml"
 fi
 
-say "done. Restart open Codex sessions, then try: @hybrid explain what a mutex is"
+say "done. Restart open Codex sessions to load the hybrid MCP server"
 say "check the setup any time with: hybrid-llms status"

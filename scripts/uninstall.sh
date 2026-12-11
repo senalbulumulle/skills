@@ -22,9 +22,6 @@ BIN="$PREFIX/bin/hybrid-llms"
 
 CODEX_DIR="${CODEX_HOME:-$HOME/.codex}"
 [ -f "$CODEX_DIR/config.toml" ] && "$PY" "$HELPER" codex-remove "$CODEX_DIR/config.toml"
-rm -f "$CODEX_DIR/skills/hybrid/SKILL.md"
-rmdir "$CODEX_DIR/skills/hybrid" 2>/dev/null || true
-[ -f "$CODEX_DIR/AGENTS.md" ] && "$PY" "$HELPER" block-remove "$CODEX_DIR/AGENTS.md"
 say "codex: removed"
 
 rm -f "$BIN"

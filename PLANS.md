@@ -20,7 +20,7 @@ The repository root is the application root. The C sources live in `src/`, the R
 | Change the language boundary | `src/research.c`, `src/research.h`, `research/src/ffi.rs` | C calls into Rust and the callback from Rust to the configured local model |
 | Change standalone research behavior | `research/src/main.rs` | Research-only stdio MCP server and CLI for earlier standalone clients |
 | Change shared infrastructure | `src/json.c`, `src/http.c`, `src/proc.c`, `src/util.c` | JSON ownership and serialization, HTTP I/O, process execution and bounded capture, string buffers and logging |
-| Change installation or Codex instructions | `scripts/`, `integrations/` | Install/uninstall scripts, configuration edits, the hybrid skill and instructions copied into Codex |
+| Change installation or Codex registration | `scripts/` | Install/uninstall scripts and Codex MCP configuration edits |
 | Find usage and project context | `README.md`, `PROMPT.md`, `research/README.md` | Branch goals, application overview, maintainer handoff and research examples |
 
 ## Trace a request
@@ -60,7 +60,7 @@ make check test
 | MCP names, schemas or error handling | `tests/test_mcp.sh` drives the integrated executable over stdio. `research/tests/stdio.rs` exercises the standalone Rust server. Keep stdout reserved for protocol messages. |
 | HTTP or engine lifecycle | `tests/test_server.py` drives HTTP routes, Codex subprocess handoff and concurrent managed-engine requests with test backends. |
 | Research providers or FFI | Run the Rust tests through `make test`. Check a provider fixture and the integrated entry point affected by the change. Release Rust-owned output through `hybrid_research_free`. |
-| Install behavior | `make install` installs the binary. `scripts/install.sh` also registers the server and installs Codex instructions. Exercise installation and removal in an isolated user configuration. |
+| Install behavior | `make install` installs the binary. `scripts/install.sh` also registers the MCP server with Codex. Exercise installation and removal in an isolated user configuration. |
 
 ## Proposed next work
 
