@@ -4,11 +4,14 @@ use std::process::{Command, Stdio};
 
 #[test]
 fn protocol_session_recovers_after_invalid_requests() {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_hybrid-research"))
+    // Cargo's runtime path follows the binary when a cached target directory moves.
+    let binary = std::env::var_os("CARGO_BIN_EXE_hybrid-research")
+        .unwrap_or_else(|| env!("CARGO_BIN_EXE_hybrid-research").into());
+    let mut child = Command::new(&binary)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
-        .unwrap();
+        .unwrap_or_else(|err| panic!("failed to start {binary:?}: {err}"));
     let mut input = child.stdin.take().unwrap();
     writeln!(input, "bad-json").unwrap();
     for (id, method, params) in [
