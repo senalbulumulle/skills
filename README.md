@@ -16,6 +16,8 @@ With tmux installed, enable the shell where you type `codex`. Run `scripts/insta
 
 Codex runs in its own terminal inside a private tmux session. The local host observes the submitted skill and matching turn through the Codex app-server protocol. It switches back for approvals and user input and closes the view when the turn completes, fails, or is interrupted. Live logs contain event metadata and use UTC timestamps. Terminal dimensions, font and truecolor support determine the rendered detail.
 
+If a model request is waiting, run `hybrid-llms engine status` in another terminal. A `busy` value of `true` means another operation holds the engine lock. A queued model request waits up to `local_timeout` seconds for the lock.
+
 The installer registers the global MCP server and installs the skill if needed. The shell function routes local interactive sessions through the host. Noninteractive commands, remote connections and explicit `--no-daemon` sessions use the original CLI. Use the installed `hybrid-codex` launcher directly in other shells. `scripts/uninstall.sh` removes the integration.
 
 This particular branch is officially intended and contained

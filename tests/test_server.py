@@ -1,4 +1,5 @@
 """Exercise the Codex CLI handoff, HTTP routes, and cross-process engine lock."""
+import fcntl
 import http.client
 import json
 import os
@@ -104,6 +105,33 @@ class ServerTest(unittest.TestCase):
             finally:
                 if first.poll() is None:
                     first.kill()
+
+    def test_busy_engine_through_mcp(self):
+        model = self.home / "busy.gguf"
+        model.touch()
+        port_number = self.env["HYBRID_LLMS_ENGINE_PORT"]
+        cache = self.home / ".cache" / "hybrid-llms"
+        cache.mkdir(parents=True)
+        self.env["HYBRID_LLMS_LOCAL_TIMEOUT"] = "1"
+        requests = [
+            {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+                "name": "hybrid", "arguments": {"prompt": "hello", "local_model": model.name}}},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
+                "name": "hybrid_status", "arguments": {}}},
+        ]
+        with (cache / f"engine-{port_number}.lock").open("w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            result = subprocess.run([BINARY, "mcp"], env=self.env, text=True, capture_output=True,
+                                    input="".join(json.dumps(r) + "\n" for r in requests),
+                                    timeout=4, check=True)
+        status, attempt = map(json.loads, result.stdout.splitlines())
+        self.assertEqual(status["id"], 2)
+        details = json.loads(status["result"]["content"][0]["text"])
+        self.assertTrue(details["local"]["engine"]["busy"])
+        self.assertEqual(attempt["id"], 1)
+        self.assertTrue(attempt["result"]["isError"])
+        self.assertIn("busy", attempt["result"]["content"][0]["text"])
+        self.assertEqual(self.cli("local", "-m", model.name, "hello", check=True).stdout.strip(), model.name)
 
     def test_http(self):
         number = port()

@@ -278,7 +278,7 @@ fn draw(
     let footer = if details {
         "Esc  back"
     } else {
-        "Enter  open details"
+        "Esc  return to Codex   Enter  open details"
     };
     f.buffer_mut().set_stringn(
         0,
@@ -298,7 +298,7 @@ fn draw(
     }
 }
 
-pub fn show(path: &Path) -> io::Result<()> {
+pub fn show(path: &Path, watch_owner: bool) -> io::Result<()> {
     let mut reader = BufReader::new(File::open(path)?);
     let art = Artwork::load();
     terminal::enable_raw_mode()?;
@@ -322,6 +322,13 @@ pub fn show(path: &Path) -> io::Result<()> {
     let mut line = String::new();
     let start = Instant::now();
     while path.exists() {
+        if watch_owner {
+            match reader.get_ref().try_lock_shared() {
+                Ok(()) => break,
+                Err(std::fs::TryLockError::WouldBlock) => {}
+                Err(std::fs::TryLockError::Error(err)) => return Err(err),
+            }
+        }
         while reader.read_line(&mut line)? > 0 {
             if !line.ends_with('\n') {
                 break;

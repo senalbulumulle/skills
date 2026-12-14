@@ -1,4 +1,5 @@
 """Exercise the real renderer, mouse input, live updates and screen restoration."""
+import fcntl
 import os
 import pathlib
 import shutil
@@ -34,6 +35,36 @@ class TerminalScreen(unittest.TestCase):
             subprocess.run([root / "scripts/uninstall.sh", "--prefix", prefix], env=env,
                            check=True, stdout=subprocess.DEVNULL)
             self.assertFalse(function.exists())
+
+    @unittest.skipUnless(shutil.which("tmux"), "requires tmux to drive a terminal")
+    def test_app_server_start_failure_reaches_calling_terminal(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory(dir="/tmp") as scratch:
+            directory = pathlib.Path(scratch)
+            (directory / "hybrid-tui").symlink_to(pathlib.Path(BINARY).resolve())
+            launcher = directory / "hybrid-codex"
+            shutil.copy2(root / "scripts/hybrid-codex", launcher)
+            cli = directory / "codex"
+            cli.write_text("#!/bin/sh\necho 'test app-server failed to start' >&2\nexit 37\n")
+            cli.chmod(0o755)
+            mux = ["tmux", "-f", "/dev/null", "-S", str(directory / "outer")]
+            # Keep the caller's diagnostics after the nested terminal closes.
+            report = directory / "report"
+            status = directory / "status"
+            subprocess.run([*mux, "new-session", "-d", "--", "sh", "-c",
+                            'unset HYBRID_CODEX_HOSTED; PATH="$1:$PATH"; export PATH; '
+                            '"$1/hybrid-codex" 2>"$1/report"; echo $? >"$1/status"; exec sleep 30',
+                            "test", scratch], check=True)
+            try:
+                for _ in range(100):
+                    if status.exists() and status.read_text().strip():
+                        break
+                    time.sleep(0.05)
+                self.assertTrue(status.exists(), "launcher failed to return")
+                self.assertNotEqual(status.read_text().strip(), "0")
+                self.assertIn("test app-server failed to start", report.read_text())
+            finally:
+                subprocess.run([*mux, "kill-server"], check=True)
 
     @unittest.skipUnless(shutil.which("tmux"), "requires tmux to drive a terminal")
     def test_task_details_and_return(self):
@@ -75,6 +106,15 @@ class TerminalScreen(unittest.TestCase):
                 wait_for("Live logs")
                 log.unlink()
                 wait_for("original conversation")
+
+                # An abruptly terminated host leaves its file, but the kernel
+                # releases its lock. The managed spinner must still return.
+                with log.open("w") as owner:
+                    fcntl.flock(owner, fcntl.LOCK_EX)
+                    tmux("new-window", "--", str(binary), "view", str(log), "--watch-owner")
+                    wait_for("Esc  return to Codex")
+                wait_for("original conversation")
+                self.assertTrue(log.exists())
             finally:
                 tmux("kill-server")
 

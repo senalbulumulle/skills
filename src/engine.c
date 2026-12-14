@@ -236,7 +236,15 @@ typedef struct {
 } record;
 static record owned;
 
-static int acquire(const config *c, lease *l, char *err, size_t cap)
+static void pause_ms(int ms)
+{
+    struct timespec t = {ms / 1000, (ms % 1000) * 1000000L};
+    nanosleep(&t, NULL);
+}
+
+/* A zero timeout takes an immediate status snapshot. Administrative operations
+ * use a negative timeout to wait for the current owner to finish. */
+static int acquire(const config *c, lease *l, int timeout, char *err, size_t cap)
 {
     char cache[PATH_MAX], dir[PATH_MAX], filename[80], lock[PATH_MAX];
     const char *home = getenv("HOME");
@@ -260,11 +268,21 @@ static int acquire(const config *c, lease *l, char *err, size_t cap)
     l->fd = open(lock, O_CREAT | O_RDWR | O_CLOEXEC, 0600);
     if (l->fd < 0)
         goto failure;
-    while (flock(l->fd, LOCK_EX)) {
-        if (errno == EINTR)
-            continue;
-        close(l->fd);
-        goto failure;
+    long long deadline = now_ms() + 1000LL * timeout;
+    while (flock(l->fd, LOCK_EX | (timeout >= 0 ? LOCK_NB : 0))) {
+        int saved = errno;
+        if (saved != EINTR && saved != EWOULDBLOCK) {
+            close(l->fd);
+            errno = saved;
+            goto failure;
+        }
+        if (timeout >= 0 && now_ms() >= deadline) {
+            close(l->fd);
+            snprintf(err, cap, "managed engine on port %d is busy (waited %d seconds)", c->engine_port, timeout);
+            return 1;
+        }
+        if (saved == EWOULDBLOCK)
+            pause_ms(50);
     }
     return 0;
 too_long:
@@ -338,11 +356,6 @@ static int save(const lease *l, const record *r)
     }
     return 0;
 }
-static void pause_ms(int ms)
-{
-    struct timespec t = {ms / 1000, (ms % 1000) * 1000000L};
-    nanosleep(&t, NULL);
-}
 static void stop(const record *r)
 {
     if (!live(r))
@@ -400,7 +413,7 @@ int engine_acquire(const config *c, const model_info *m, char *url, size_t url_c
                    size_t field_cap, char *err, size_t cap)
 {
     lease l;
-    if (acquire(c, &l, err, cap))
+    if (acquire(c, &l, c->local_timeout, err, cap))
         return -1;
     record r = load(&l);
     if (!live(&r) || strcmp(m->path, r.path) || r.kind != m->kind) {
@@ -442,7 +455,7 @@ int engine_ensure(const config *c, const model_info *m, char *url, size_t size, 
 int engine_stop(const config *c, char *err, size_t cap)
 {
     lease l;
-    if (acquire(c, &l, err, cap))
+    if (acquire(c, &l, -1, err, cap))
         return -1;
     record r = load(&l);
     if (!r.pid && !access(l.state, F_OK)) {
@@ -462,7 +475,7 @@ void engine_shutdown_owned(const config *c)
         return;
     char err[256];
     lease l;
-    if (acquire(c, &l, err, sizeof err))
+    if (acquire(c, &l, -1, err, sizeof err))
         return;
     record r = load(&l);
     if (r.pid == owned.pid && r.birth == owned.birth) {
@@ -478,19 +491,25 @@ json *engine_status_json(const config *c)
     json_set_num(status, "port", c->engine_port);
     char err[256];
     lease l;
-    if (acquire(c, &l, err, sizeof err)) {
+    int busy = acquire(c, &l, 0, err, sizeof err);
+    if (busy < 0) {
         json_set_str(status, "error", err);
         return status;
     }
+    json_set_bool(status, "busy", busy);
+    /* Writers replace the state file atomically. Even during inference we can
+     * read the recorded identity without probing or waiting for the engine. */
     record r = load(&l);
-    int running = live(&r);
+    int running = busy ? r.pid > 1 && r.birth && birth(r.pid) == r.birth : live(&r);
     json_set_bool(status, "running", running);
     if (running) {
         json_set_num(status, "pid", r.pid);
         json_set_str(status, "kind", model_kind_name(r.kind));
         json_set_str(status, "model_path", r.path);
-        json_set_bool(status, "ready", probe(c, r.kind) == 200);
+        if (!busy)
+            json_set_bool(status, "ready", probe(c, r.kind) == 200);
     }
-    close(l.fd);
+    if (!busy)
+        close(l.fd);
     return status;
 }

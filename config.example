@@ -21,6 +21,7 @@ engine_keep_alive = 1
 # For local_api = ollama / openai:
 local_url = http://127.0.0.1:11434
 local_api_key =
+# Seconds allowed to acquire a busy managed engine, and separately for the model request.
 local_timeout = 300
 # local_temperature = 0.2
 # local_num_ctx = 8192

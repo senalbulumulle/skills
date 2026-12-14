@@ -361,6 +361,7 @@ dependencies = [
  "crossterm",
  "futures-util",
  "image",
+ "libc",
  "ratatui",
  "serde_json",
  "tempfile",

@@ -39,4 +39,19 @@ EOF
 unset TMUX TMUX_PANE
 export HYBRID_CODEX_HOSTED=1
 export HYBRID_CODEX_RUNTIME="$dir"
-tmux -f "$dir/tmux.conf" -S "$dir/tmux" new-session -s codex -- "$bin" host "$cli" "$@"
+status=0
+tmux -f "$dir/tmux.conf" -S "$dir/tmux" new-session -s codex -- "$bin" host "$cli" "$@" || status=$?
+# tmux closes the pane (including its scrollback) when the host exits.
+if [ -s "$dir/result" ]; then
+  {
+    IFS= read -r status
+    if [ "$status" -ne 0 ]; then
+      cat >&2
+      echo >&2
+    fi
+  } < "$dir/result"
+elif [ "$status" -eq 0 ]; then
+  echo "Hybrid terminal closed before Codex reported an exit status." >&2
+  status=1
+fi
+exit "$status"
