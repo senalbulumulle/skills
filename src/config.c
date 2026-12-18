@@ -22,12 +22,14 @@ typedef struct {
     {#key, def, offsetof(config, key), sizeof(((config *)0)->key), type, min, max}
 #define STRING(key, def) FIELD(key, def, TEXT, 0, 0)
 #define NUMBER(key, def, lo, hi) FIELD(key, #def, INTEGER, lo, hi)
+#define FEATURE(key) {#key, "0", offsetof(config, features.key), sizeof(int), INTEGER, 0, 1}
 /*
  * Each entry ties a key to its storage in config. Defaults, file settings and environment
  * overrides share the same conversion routine, and the field width bounds copies into
  * fixed-size strings.
  */
 static const setting fields[] = {
+    FEATURE(suggest_advanced_prompts),
     STRING(local_api, "managed"),
     STRING(local_model, ""),
     STRING(models_dir, "~/Documents/Models"),
@@ -230,7 +232,13 @@ void config_for_request(config *request, const config *server)
     config_defaults(&current);
     const char *path = *server->loaded_from ? server->loaded_from : NULL;
     char err[512];
-    if (config_load(&current, path, err, sizeof err) || strcmp(current.local_api, server->local_api))
+    /* A missing or broken file must never leave an opt-in feature enabled. */
+    if (config_load(&current, path, err, sizeof err)) {
+        request->features = (feature_flags){0};
+        return;
+    }
+    request->features = current.features;
+    if (strcmp(current.local_api, server->local_api))
         return;
     /* Keep startup settings (including the listener and credentials) and pin the
      * model for the full request, even when a strategy runs several local steps. */

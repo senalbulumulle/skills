@@ -62,11 +62,14 @@ case ":$PATH:" in *":$PREFIX/bin:"*) ;; *) say "note: add $PREFIX/bin to PATH" ;
 # ---------- Codex ----------
 if have codex || [ -d "${CODEX_HOME:-$HOME/.codex}" ]; then
   CODEX_DIR="${CODEX_HOME:-$HOME/.codex}"
-  if [ ! -f "$CODEX_DIR/skills/hybrid/SKILL.md" ]; then
-    mkdir -p "$CODEX_DIR/skills/hybrid"
-    install -m 0644 "$ROOT/integrations/skills/hybrid/SKILL.md" "$CODEX_DIR/skills/hybrid/SKILL.md"
-    touch "$CODEX_DIR/skills/hybrid/.installed-by-hybrid-llms"
-  fi
+  for name in hybrid suggest_advanced_prompts; do
+    skill="$CODEX_DIR/skills/$name"
+    if [ ! -e "$skill/SKILL.md" ]; then
+      mkdir -p "$skill"
+      install -m 0644 "$ROOT/integrations/skills/$name/SKILL.md" "$skill/SKILL.md"
+      touch "$skill/.installed-by-hybrid-llms"
+    fi
+  done
   "$PY" "$HELPER" codex-add "$CODEX_DIR/config.toml" "$BIN"
   say "codex: registered the hybrid MCP server in $CODEX_DIR/config.toml"
 fi

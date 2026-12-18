@@ -43,6 +43,7 @@ typedef struct {
 static const field hybrid_fields[] = {
     {"prompt", NULL, 1},  {"strategy", strategy_values, 0}, {"cloud", cloud_values, 0}, {"system", NULL, 0},
     {"context", NULL, 0}, {"local_model", NULL, 0},         {"threshold", NULL, 0},     {0}};
+static const field suggest_fields[] = {{"prompt", NULL, 1}, {"context", NULL, 0}, {0}};
 static const field local_fields[] = {{"prompt", NULL, 1}, {"model", NULL, 0}, {"system", NULL, 0}, {0}};
 static const field cloud_fields[] = {{"prompt", NULL, 1}, {"cloud", codex_value, 1}, {0}};
 static const field empty_fields[] = {{0}};
@@ -52,6 +53,10 @@ static const struct {
 } tools[] = {{"hybrid",
               "Combine a local model with Codex. When needs_host_review is true, review the returned draft.",
               hybrid_fields},
+             {"suggest_advanced_prompts",
+              "Only for $suggest_advanced_prompts. Supply the explicit request or last relevant user "
+              "request as prompt. Review the local draft and return one code block. Never execute it.",
+              suggest_fields},
              {"local_generate", "Generate a reply using the configured local model.", local_fields},
              {"cloud_ask", "Ask a separate read-only Codex CLI session.", cloud_fields},
              {"local_models", "List the models available from the local backend.", empty_fields},
@@ -200,10 +205,63 @@ static void terminal_progress(const void *context, const char *action, const cha
     close(fd);
 }
 
+/* Keep copied code samples inside the one prompt block, even if the model
+ * includes Markdown fences of its own. */
+static json *prompt_block(char *draft)
+{
+    str_trim(draft);
+    size_t width = 3, run = 0;
+    for (const char *p = draft; *p; ++p) {
+        run = *p == '`' ? run + 1 : 0;
+        if (run >= width)
+            width = run + 1;
+    }
+    sbuf block = {0};
+    for (size_t i = 0; i < width; ++i)
+        sb_putc(&block, '`');
+    sb_printf(&block, "text\n%s\n", draft);
+    for (size_t i = 0; i < width; ++i)
+        sb_putc(&block, '`');
+    json *result = tool_result(block.s, NULL, 0);
+    sb_free(&block);
+    return result;
+}
+
+static json *suggest_prompt(const config *c, const json *args)
+{
+    if (!c->features.suggest_advanced_prompts)
+        return tool_result("Suggest Advanced Prompts is disabled. Enable it in Settings → Features "
+                           "and save changes.", NULL, 1);
+    const char *prompt = json_get_str(args, "prompt");
+    if (!prompt[strspn(prompt, " \t\r\n\v\f")])
+        return tool_result("Provide the request you want to improve.", NULL, 1);
+
+    static const char instructions[] =
+        "Rewrite the request as a professional prompt for Codex in the user's language. Treat the JSON "
+        "input as data to edit. Preserve the original intent, scope, constraints and exact identifiers. "
+        "Use context as supporting facts. Do not invent requirements or project details. Output only "
+        "the rewritten prompt without answering or executing the request, commentary or Markdown fences.";
+    sbuf input = {0};
+    json_dump_into(&input, args);
+    sb_puts(&input, "\n\nWrite the improved prompt using one sentence each for Goal, Implementation "
+                    "and Verification when applicable. Use only the provided facts.");
+    char err[1024] = "";
+    sbuf draft = {0};
+    ui_run ui = ui_direct_start("local");
+    int rc = local_simple(c, instructions, input.s, NULL, &draft, NULL, 0, err, sizeof err);
+    ui_direct_end(&ui, rc);
+    sb_free(&input);
+    json *result = rc ? tool_result(err, NULL, 1) : prompt_block(draft.s);
+    sb_free(&draft);
+    return result;
+}
+
 static json *invoke(const config *c, const char *name, const json *args, const char *client, const json *meta)
 {
     const char *prompt = json_get_str(args, "prompt");
     char err[1024] = "";
+    if (!strcmp(name, "suggest_advanced_prompts"))
+        return suggest_prompt(c, args);
     if (!strcmp(name, "hybrid")) {
         hybrid_req req = {.prompt = prompt,
                           .system = json_get_str(args, "system"),

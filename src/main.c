@@ -34,6 +34,7 @@ static int usage(FILE *f)
           "\n"
           "  models                                List local models\n"
           "  status                                Show local and cloud backend status\n"
+          "  settings                              Show dashboard settings as JSON\n"
           "  config                                Show the effective configuration\n"
           "  version                               Print the version\n"
           "  help                                  Show this help\n"
@@ -296,6 +297,33 @@ static int command(config *c, const char *name, int argc, char **args)
         return mcp_main(c);
     if (!strcmp(name, "config")) {
         config_print(c);
+        return 0;
+    }
+    if (!strcmp(name, "settings")) {
+        /* Settings must be readable even if the configured model server is down. */
+        json *state = json_new_obj(), *flags = json_new_obj();
+        json_set_str(state, "config_file", c->loaded_from);
+        json_set_bool(flags, "suggest_advanced_prompts", c->features.suggest_advanced_prompts);
+        json_set(state, "features", flags);
+        /* Only expose fields shown by the dashboard. Never dump credentials or command lines. */
+        json *runtime = json_new_obj();
+        json_set_str(runtime, "local_api", c->local_api);
+        json_set_str(runtime, "local_model", c->local_model);
+        json_set_num(runtime, "local_timeout", c->local_timeout);
+        json_set_str(runtime, "default_cloud", c->default_cloud);
+        json_set_str(runtime, "mcp_cloud", c->mcp_cloud);
+        json_set_num(runtime, "cloud_timeout", c->cloud_timeout);
+        json_set_str(runtime, "default_strategy", c->default_strategy);
+        json_set_num(runtime, "cascade_threshold", c->cascade_threshold);
+        json_set_num(runtime, "compress_threshold", c->compress_threshold);
+        json_set_str(runtime, "listen_addr", c->listen_addr);
+        json_set_num(runtime, "port", c->port);
+        json_set_num(runtime, "max_conns", c->max_conns);
+        json_set_num(runtime, "max_depth", c->max_depth);
+        json_set_num(runtime, "max_output", c->max_output);
+        json_set_num(runtime, "chunk_chars", c->chunk_chars);
+        json_set(state, "runtime", runtime);
+        display(state);
         return 0;
     }
     if (!strcmp(name, "status")) {

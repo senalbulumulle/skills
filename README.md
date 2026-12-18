@@ -26,6 +26,33 @@ make ui
 
 Open [localhost:8000](http://localhost:8000/) in your browser. Press `Ctrl+C` in the terminal to stop the server.
 
+## Suggest Advanced Prompts
+
+Run `scripts/install.sh` and restart Codex once to load the new skill and MCP tool. If you already have a dashboard running from an earlier build, restart it with `make ui`. Select a local model in **LLMs** or configure an existing local backend.
+
+Open [Settings → Features](http://localhost:8000/#features), turn on **Suggest Advanced Prompts**, and click **Save changes**. The feature starts disabled. Search by feature name or command. **Restore defaults** stages the default switches and **Cancel** discards unsaved changes.
+
+In Codex, supply the request directly.
+
+```text
+$suggest_advanced_prompts Create a settings screen for my application.
+```
+
+To improve the most recent relevant user request in the current conversation, send just the command.
+
+```text
+$suggest_advanced_prompts
+```
+
+The [skill](integrations/skills/suggest_advanced_prompts/SKILL.md) asks for a request if none is available. It passes the selected request as `prompt` and only relevant background as optional `context` to the `suggest_advanced_prompts` MCP tool. The tool drafts with the configured local model. The current Codex session reviews the draft and returns one copyable code block. The command does not execute the task, read chat logs, start another Codex session, or fall back to a cloud model on failure. Review the text before pasting it.
+
+### Configuration and troubleshooting
+
+- The dashboard and MCP server must use the same configuration file. The default is `~/.config/hybrid-llms/config`. Use `HYBRID_LLMS_CONFIG` to select a different file. Run `hybrid-llms settings` to inspect the effective flags and configuration path without contacting a model.
+- Set `suggest_advanced_prompts = 1` to enable the tool or `0` to disable it. Saved changes apply on the next MCP call. The environment override `HYBRID_LLMS_SUGGEST_ADVANCED_PROMPTS` locks the switch when set. Ensure both processes inherit the same override.
+- If the command is missing, check that the installer registered the skill under `$CODEX_HOME/skills` (normally `~/.codex/skills`) and restart Codex. The installer preserves existing skill files. If generation fails, check `hybrid-llms status` and the selected model.
+- The local dashboard exposes `GET /api/features` for effective settings and `POST /api/features` for changes. Send a JSON object such as `{"suggest_advanced_prompts":true}` with `Content-Type: application/json`. The dashboard accepts only known boolean flags, validates the staged file with the CLI and replaces the file atomically.
+
 ## Research
 
 The [research tools](research/README.md) support web searches and CVE lookups. The `local_research` tool uses a local model to write a search query and draft an answer from the results. It returns the draft and sources together.
@@ -63,6 +90,7 @@ The goal is to help developers trace calls to vulnerable functions in low-level 
 | [`UI/serve.py`](UI/serve.py) | Serves the dashboard and collects runtime events |
 | [`scripts/codex_shell.py`](scripts/codex_shell.py) | Installs or removes the Codex launcher function for zsh and Fish |
 | [`scripts/hybrid_config.py`](scripts/hybrid_config.py) | Adds or removes the Hybrid-LLM MCP server in the Codex configuration |
+| [`tests/test_features.py`](tests/test_features.py) | Tests feature settings, skill installation and prompt generation through MCP |
 | [`tests/test_models.py`](tests/test_models.py) | Tests model discovery, downloads, and file verification offline |
 | [`tests/test_server.py`](tests/test_server.py) | Tests HTTP routes, Codex integration, and model engine locking |
 | [`tests/test_tui.py`](tests/test_tui.py) | Tests the terminal interface and shell integration |

@@ -29,6 +29,9 @@ ROOT = Path(__file__).resolve().parent
 ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
+    "/panel.js": ("panel.js", "text/javascript"),
+    "/settings.js": ("settings.js", "text/javascript"),
+    "/settings.css": ("settings.css", "text/css"),
     "/models.js": ("models.js", "text/javascript"),
     "/models.css": ("models.css", "text/css"),
     "/style.css": ("style.css", "text/css"),
@@ -122,14 +125,14 @@ def listen_for_events(telemetry):
             path.unlink(missing_ok=True)
 
 
-def runtime_status():
+def runtime_status(command="status"):
     binary = ROOT.parent / "build" / "hybrid-llms"
     if not binary.is_file():
         binary = shutil.which("hybrid-llms")
     if not binary:
         raise FileNotFoundError("hybrid-llms")
-    command = subprocess.run([binary, "status"], capture_output=True, check=True, timeout=15)
-    return binary, json.loads(command.stdout)
+    result = subprocess.run([binary, command], capture_output=True, check=True, timeout=15)
+    return binary, json.loads(result.stdout)
 
 
 def model_inventory(status):
@@ -150,19 +153,72 @@ def model_inventory(status):
 ModelError = hub.Problem
 
 
-def config_with_model(original, name):
+def config_with_setting(original, key, name):
     # The config reader uses the last assignment and strips one pair of quotes.
     value = name.encode()
     if name != name.strip() or name.startswith(("'", '"')):
         value = b'"' + value + b'"'
-    matches = list(re.finditer(rb"(?m)^[ \t]*local_model[ \t]*=[ \t]*([^\r\n]*)", original))
+    pattern = rb"(?m)^[ \t]*" + re.escape(key.encode()) + rb"[ \t]*=[ \t]*([^\r\n]*)"
+    matches = list(re.finditer(pattern, original))
     if matches:
         start, end = matches[-1].span(1)
         return original[:start] + value + original[end:]
     newline = b"\r\n" if b"\r\n" in original else b"\n"
     if original and not original.endswith(b"\n"):
         original += newline
-    return original + b"local_model = " + value + newline
+    return original + key.encode() + b" = " + value + newline
+
+
+@contextmanager
+def stage_settings(status, changes):
+    # Follow the same config source as the CLI, including explicit and XDG paths.
+    path = Path(status["config_file"] or Path.home() / ".config/hybrid-llms/config").resolve()
+    if path.exists() and not path.is_file():
+        raise ModelError(409, "The current configuration is not a writable settings file.")
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    original = path.read_bytes() if path.exists() else None
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as staged:
+        temp = Path(staged.name)
+        try:
+            updated = original or b""
+            for key, value in changes.items():
+                updated = config_with_setting(updated, key, value)
+            staged.write(updated)
+            staged.flush()
+            os.fsync(staged.fileno())
+            if original is not None:
+                shutil.copymode(path, temp)
+            yield temp
+            if (path.read_bytes() if path.exists() else None) != original:
+                raise ModelError(409, "Settings changed while saving. Reopen the panel and try again.")
+            os.replace(temp, path)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
+def feature_settings(changes=None):
+    binary, state = runtime_status("settings")
+    flags = state["features"]
+    locked = [key for key in flags if os.environ.get("HYBRID_LLMS_" + key.upper())]
+    if changes is not None:
+        if not changes or changes.keys() - flags.keys() or any(type(v) is not bool for v in changes.values()):
+            raise ModelError(400, "Expected known feature names with boolean values.")
+        if changes.keys() & set(locked):
+            raise ModelError(409, "An environment variable controls this feature.")
+        with stage_settings(state, {k: str(int(v)) for k, v in changes.items()}) as temp:
+            # Validate the staged file with the runtime parser before committing it.
+            check = subprocess.run([binary, "--config", temp, "settings"], capture_output=True,
+                                   check=True, timeout=10)
+            state["features"] = json.loads(check.stdout)["features"]
+            if any(state["features"].get(k) != v for k, v in changes.items()):
+                raise ModelError(409, "The runtime could not apply these settings.")
+    state["locked"] = locked
+    home = str(Path.home()) + "/"
+    if state["config_file"].startswith(home):
+        state["config_file"] = "~/" + state["config_file"][len(home):]
+    if changes is None:
+        state["hardware"] = hardware.capacity(Path.home())
+    return state
 
 
 def switch_model(name):
@@ -177,30 +233,12 @@ def switch_model(name):
     if name == inventory["selected_model"]:
         return inventory
 
-    # Follow the same config source as the CLI, including explicit and XDG paths.
-    path = Path(status["config_file"] or Path.home() / ".config/hybrid-llms/config").resolve()
-    if path.exists() and not path.is_file():
-        raise ModelError(409, "The current configuration is not a writable settings file.")
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    original = path.read_bytes() if path.exists() else None
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as staged:
-        temp = Path(staged.name)
-        try:
-            staged.write(config_with_model(original or b"", name))
-            staged.flush()
-            os.fsync(staged.fileno())
-            if original is not None:
-                shutil.copymode(path, temp)
-            if status["local"]["backend"] == "managed":
-                # engine start uses the inference lease and waits for the health check.
-                result = subprocess.run([binary, "--config", temp, "engine", "start"], capture_output=True)
-                if result.returncode:
-                    raise ModelError(502, "The engine could not load this model. The previous default is still selected.")
-            if (path.read_bytes() if path.exists() else None) != original:
-                raise ModelError(409, "Settings changed during the switch. Reopen LLMs and try again.")
-            os.replace(temp, path)
-        finally:
-            temp.unlink(missing_ok=True)
+    with stage_settings(status, {"local_model": name}) as temp:
+        if status["local"]["backend"] == "managed":
+            # engine start uses the inference lease and waits for the health check.
+            result = subprocess.run([binary, "--config", temp, "engine", "start"], capture_output=True)
+            if result.returncode:
+                raise ModelError(502, "The engine could not load this model. The previous default is still selected.")
     inventory.update(configured_model=name, selected_model=name)
     return inventory
 
@@ -230,9 +268,12 @@ class Handler(BaseHTTPRequestHandler):
                 size = int(self.headers.get("Content-Length", "0"))
                 if self.headers.get_content_type() != "application/json" or not 0 < size <= 4096:
                     raise ModelError(400, "Expected a small JSON request.")
-                payload = json.loads(self.rfile.read(size))
-                if not isinstance(payload, dict) or not all(isinstance(v, str) for v in payload.values()):
-                    raise ModelError(400, "Invalid model request.")
+                try:
+                    payload = json.loads(self.rfile.read(size))
+                except ValueError:
+                    raise ModelError(400, "Expected valid JSON.")
+                if not isinstance(payload, dict):
+                    raise ModelError(400, "Expected a JSON object.")
                 result = self.update(url.path, payload)
             elif url.path == "/api/runtime":
                 return self.respond(200, self.server.telemetry.snapshot())
@@ -250,9 +291,13 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
         except (OSError, subprocess.SubprocessError, KeyError, ValueError, TypeError):
+            if url.path == "/api/features":
+                return self.respond(503, b'{"error":"Check the Hybrid-LLM configuration and file permissions, then retry."}')
             self.respond(503, b'{"error":"Could not read model data. Check the runtime or connection and retry."}')
 
     def read_api(self, path, query):
+        if path == "/api/features":
+            return feature_settings()
         if path == "/api/models":
             with model_lock:
                 return model_inventory(runtime_status()[1])
@@ -267,6 +312,15 @@ class Handler(BaseHTTPRequestHandler):
         raise ModelError(404, "Unknown endpoint.")
 
     def update(self, path, payload):
+        if path == "/api/features":
+            if not model_lock.acquire(blocking=False):
+                raise ModelError(409, "Another settings update is in progress. Try again.")
+            try:
+                return feature_settings(payload)
+            finally:
+                model_lock.release()
+        if not all(isinstance(v, str) for v in payload.values()):
+            raise ModelError(400, "Invalid model request.")
         if path == "/api/downloads":
             action = payload.get("action")
             if action == "install":

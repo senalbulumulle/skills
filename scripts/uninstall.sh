@@ -22,14 +22,16 @@ BIN="$PREFIX/bin/hybrid-llms"
 
 CODEX_DIR="${CODEX_HOME:-$HOME/.codex}"
 [ -f "$CODEX_DIR/config.toml" ] && "$PY" "$HELPER" codex-remove "$CODEX_DIR/config.toml"
-skill="$CODEX_DIR/skills/hybrid"
-if [ -f "$skill/.installed-by-hybrid-llms" ]; then
-  if cmp -s "$ROOT/integrations/skills/hybrid/SKILL.md" "$skill/SKILL.md"; then
-    rm -f "$skill/SKILL.md"
+for name in hybrid suggest_advanced_prompts; do
+  skill="$CODEX_DIR/skills/$name"
+  if [ -f "$skill/.installed-by-hybrid-llms" ]; then
+    if cmp -s "$ROOT/integrations/skills/$name/SKILL.md" "$skill/SKILL.md"; then
+      rm -f "$skill/SKILL.md"
+    fi
+    rm -f "$skill/.installed-by-hybrid-llms"
+    rmdir "$skill" 2>/dev/null || true
   fi
-  rm -f "$skill/.installed-by-hybrid-llms"
-  rmdir "$skill" 2>/dev/null || true
-fi
+done
 say "codex: removed"
 
 "$PY" "$ROOT/scripts/codex_shell.py" "${ZDOTDIR:-$HOME}/.zshrc"

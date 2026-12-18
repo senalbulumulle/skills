@@ -1,5 +1,5 @@
-body:has(#models-panel[open]) { overflow: hidden; }
-#models-panel {
+body:has(#models-panel[open], #settings-panel[open]) { overflow: hidden; }
+:is(#models-panel, #settings-panel) {
   --edge: clamp(18px,4.4vw,78px);
   --dim: #c6b6ce;
   position: fixed;
@@ -20,11 +20,11 @@ body:has(#models-panel[open]) { overflow: hidden; }
   scrollbar-color: #78577e transparent;
   overscroll-behavior: contain;
 }
-#models-panel[open], #model-detail[open] { animation: rise .32s ease-out; }
+:is(#models-panel, #settings-panel)[open], #model-detail[open] { animation: rise .32s ease-out; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px) scale(.994); } }
-#models-panel [hidden] { display: none; }
-#models-panel :is(button,input,select) { font: inherit; color: inherit; }
-#models-panel :is(button,select), #models-panel a {
+:is(#models-panel, #settings-panel) [hidden] { display: none; }
+:is(#models-panel, #settings-panel) :is(button,input,select) { font: inherit; color: inherit; }
+:is(#models-panel, #settings-panel) :is(button,select), :is(#models-panel, #settings-panel) a {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -41,19 +41,19 @@ body:has(#models-panel[open]) { overflow: hidden; }
   color: var(--paper);
   transition: background-color .2s, border-color .2s, transform .2s;
 }
-#models-panel select { background-color: #281a30; max-width: 100%; text-overflow: ellipsis; }
-#models-panel :is(button:enabled,select,a):hover { background-color: #f3d7ff15; border-color: #e8baff78; }
-#models-panel button:active { transform: scale(.97); }
-#models-panel :focus-visible { outline: 2px solid var(--local); outline-offset: 3px; }
-#models-panel button:disabled { cursor: default; opacity: .62; }
-#models-panel svg { width: 17px; height: 17px; flex-shrink: 0; vertical-align: middle; }
+:is(#models-panel, #settings-panel) select { background-color: #281a30; max-width: 100%; text-overflow: ellipsis; }
+:is(#models-panel, #settings-panel) :is(button:enabled,select,a):hover { background-color: #f3d7ff15; border-color: #e8baff78; }
+:is(#models-panel, #settings-panel) button:active { transform: scale(.97); }
+:is(#models-panel, #settings-panel) :focus-visible { outline: 2px solid var(--local); outline-offset: 3px; }
+:is(#models-panel, #settings-panel) button:disabled { cursor: default; opacity: .62; }
+:is(#models-panel, #settings-panel) svg { width: 17px; height: 17px; flex-shrink: 0; vertical-align: middle; }
 .library-header { position: sticky; top: 0; z-index: 3; background: #170e1ecc; backdrop-filter: blur(25px); border-bottom: 1px solid var(--rule); }
 .library-bar, .library-body { max-width: 1630px; margin: auto; padding-inline: var(--edge); }
 .library-bar { min-height: 80px; display: flex; gap: clamp(14px,2vw,36px); align-items: center; }
 #models-title { display: flex; gap: 11px; font-size: 38px; align-items: center; }
 .library-bar nav, .categories { display: flex; align-items: center; gap: 4px; }
-#models-panel nav button { border-color: transparent; background: transparent; color: var(--dim); }
-#models-panel nav [aria-current] {
+:is(#models-panel, #settings-panel) nav button { border-color: transparent; background: transparent; color: var(--dim); }
+:is(#models-panel, #settings-panel) nav [aria-current] {
   color: #f3d4ff; background: linear-gradient(#bd83d73b,#d592f318);
   border-color: #edbaff4d; box-shadow: inset 0 1px 2px #f3e1ff30;
 }
@@ -65,9 +65,9 @@ body:has(#models-panel[open]) { overflow: hidden; }
 }
 .model-search input { min-width: 0; width: 100%; background: none; border: none; padding: 0; font-size: 12px; }
 .model-search input::placeholder { color: #bdacc6; }
-#models-panel .model-search input:focus { outline: 0; }
+:is(#models-panel, #settings-panel) .model-search input:focus { outline: 0; }
 .model-search:focus-within { outline: 2px solid var(--local); }
-#models-panel .exit { width: 40px; height: 40px; padding: 0; }
+:is(#models-panel, #settings-panel) .exit { width: 40px; height: 40px; padding: 0; }
 .library-body { padding-bottom: 60px; }
 .library-intro { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 31px 0 21px; isolation: isolate; gap: 16px; }
 .library-intro::before {
@@ -78,7 +78,7 @@ body:has(#models-panel[open]) { overflow: hidden; }
 .library-intro h2 { font-size: clamp(54px,5.65vw,90px); letter-spacing: -.035em; }
 .library-intro i { color: #edc8fa; }
 #library-subtitle { margin-top: 12px; color: var(--dim); font-size: 12px; }
-#machine { min-width: 31%; }
+:is(#machine,#settings-machine) { min-width: 31%; }
 .machine-title, .specs, #local-summary, .catalog-tools, .actions, .row-title, .byline, .popularity, .file-stats, .model-bottom {
   display: flex; align-items: center; gap: 10px;
 }
@@ -94,8 +94,8 @@ body:has(#models-panel[open]) { overflow: hidden; }
 #models-status, .warning { color: var(--fault); overflow-wrap: anywhere; }
 #models-status:empty { display:none; }
 .categories { gap: 9px; flex-wrap: wrap; padding-bottom: 23px; border-bottom: 1px solid var(--rule); }
-#models-panel .categories button { color: #e2d3e6; min-height: 41px; }
-#models-panel .categories [aria-pressed=true] {
+:is(#models-panel, #settings-panel) .categories button { color: #e2d3e6; min-height: 41px; }
+:is(#models-panel, #settings-panel) .categories [aria-pressed=true] {
   color: #240e2f; border-color: #f6d7ff; background: linear-gradient(120deg,#f5d6ff,#dba5f8);
   box-shadow: inset 0 1px 3px #fff9, 0 3px 20px #b566fa28;
 }
@@ -169,7 +169,7 @@ progress::-webkit-progress-value { background: linear-gradient(90deg,#bc84e9,#ff
   .model-search { width: min(50vw,420px); }
   .library-intro { align-items: flex-start; flex-direction: column; gap: 21px; }
   .library-intro::before { inset: 0 0 20% 25%; }
-  #machine { display: flex; align-items: center; gap: 25px; }
+  :is(#machine,#settings-machine) { display: flex; align-items: center; gap: 25px; }
   .specs { margin: 0; }
   .categories { flex-wrap: nowrap; overflow: auto; padding: 4px 3px 13px; }
 }
@@ -189,7 +189,7 @@ progress::-webkit-progress-value { background: linear-gradient(90deg,#bc84e9,#ff
   .categories { mask-image: linear-gradient(to right,black 92%,transparent); padding-right: 24px; }
   #local-summary span + span::before { content: "· "; }
   #library-subtitle, #local-summary { font-size: 11px; gap: 6px; }
-  #machine { display: block; }
+  :is(#machine,#settings-machine) { display: block; }
   .specs { margin-top: 7px; }
   .specs div { padding-inline: 12px; }
   .specs strong { font-size: 14px; }

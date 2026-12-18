@@ -17,7 +17,7 @@ for (const button of document.querySelectorAll(".header-actions button")) {
   button.addEventListener("click", () => {
     const panel = document.getElementById(button.getAttribute("aria-controls"));
     panel.showModal();
-    if (panel.id === "models-panel") panel.dispatchEvent(new Event("browse"));
+    panel.dispatchEvent(new Event("browse"));
   });
 }
 

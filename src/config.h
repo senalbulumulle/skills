@@ -7,6 +7,11 @@
 #include <stddef.h>
 
 typedef struct {
+    int suggest_advanced_prompts;
+} feature_flags;
+
+typedef struct {
+    feature_flags features;
     /*
      * Managed mode resolves local_model against models_dir and launches llama_cmd or
      * mlx_cmd. Ollama and OpenAI-compatible backends use local_url and pass the model
@@ -78,7 +83,7 @@ void config_defaults(config *c);
 /* Load from path (or the default location when NULL), then apply env overrides.
  * A missing default file is not an error. Returns 0 on success. */
 int config_load(config *c, const char *path, char *err, size_t errlen);
-/* Snapshot the selected model once for each request in a long-lived server. */
+/* Snapshot the selected model and optional features for each request. */
 void config_for_request(config *request, const config *server);
 /*
  * Set one key; returns 0 on success, -1 for unknown key / bad value.

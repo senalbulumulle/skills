@@ -29,6 +29,7 @@ expect() {
 expect '"id":1,"result":{"protocolVersion":"2025-06-18"'
 expect '"name":"hybrid"'
 expect '"name":"local_generate"'
+expect '"name":"suggest_advanced_prompts"'
 expect '"name":"cloud_ask"'
 expect 'tiny-test.gguf'
 expect '"name":"web_search"'

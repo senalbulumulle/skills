@@ -258,7 +258,7 @@ class ServerTest(unittest.TestCase):
             try:
                 address = ui.stdout.readline().strip().split()[-1]
                 number = int(address.rsplit(":", 1)[1].rstrip("/"))
-                for path in ["/", "/runtime.js", "/models.js", "/models.css", "/style.css", "/handoff.webp", "/api/models",
+                for path in ["/", "/runtime.js", "/panel.js", "/settings.js", "/settings.css", "/models.js", "/models.css", "/style.css", "/handoff.webp", "/api/models",
                              *(f"/fonts/{f.name}" for f in (root / "UI/fonts").glob("*.woff2"))]:
                     conn = http.client.HTTPConnection("localhost", number, timeout=5)
                     try:

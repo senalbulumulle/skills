@@ -1,0 +1,105 @@
+#settings-panel .library-body { padding-bottom: 24px; }
+#settings-panel { font-size: clamp(13px, .95vw, 16px); }
+#settings-panel .brand { font-size: 36px; }
+#settings-panel .library-bar { min-height: 74px; }
+#settings-panel nav span {
+  display: flex; gap: 9px; align-items: center; justify-content: center;
+  padding: 8px 18px; border: 1px solid; border-radius: 30px; font-size: 13px;
+}
+#settings-panel button { font-size: clamp(12px, .86vw, 15px); }
+#settings-panel .library-intro { padding-block: clamp(20px,2vw,36px); }
+#settings-panel .library-intro::before { opacity: .78; inset-inline: 23% 24%; }
+#settings-panel .library-intro h2 { font-size: clamp(54px,5vw,84px); }
+.config-location { display: flex; gap: 10px; align-items: center; color: var(--dim); margin-top: 12px; overflow-wrap: anywhere; font-size: .9em; }
+#settings-panel .categories { position: relative; gap: clamp(6px,.86vw,16px); padding-bottom: clamp(16px,1.5vw,26px); }
+#settings-panel .categories button { padding: 10px 19px; }
+#settings-panel h3 { font: clamp(36px,3vw,52px)/1.1 var(--display); margin: 24px 0 8px; }
+#settings-panel section > p { color: var(--dim); margin: 0 0 24px; }
+#settings-panel dl { display: grid; grid-template-columns: auto 1fr; gap: 16px; }
+#settings-panel dt { color: var(--dim); }
+#settings-panel dd { margin: 0; text-align: right; }
+#settings-panel .feature-card { padding: clamp(20px,2.15vw,38px); border: 1px solid #ecbfff26; }
+.feature-card header, .feature-toggle, .command, #settings-panel footer {
+  display: flex; gap: clamp(10px,1.25vw,22px); align-items: center;
+}
+#settings-panel .emblem { width: clamp(52px,4.5vw,78px); height: auto; filter: drop-shadow(0 0 11px #e4aeff38); }
+#settings-panel .emblem ellipse { stroke: #e7a9ff; }
+.feature-card h4 { font: clamp(33px,2.85vw,49px)/1.08 var(--display); margin: 0; }
+.feature-toggle { margin-left: auto; cursor: pointer; white-space: nowrap; }
+.feature-toggle span::before {
+  content: ""; display: inline-block; width: .64em; height: .64em; border-radius: 50%;
+  margin-right: .8em; background: #b8a8bf; vertical-align: .07em;
+}
+.feature-toggle:has(:checked) span::before { background: #9bfcd5; box-shadow: 0 0 10px #9bfcd55c; }
+.feature-toggle input {
+  appearance: none; margin: 0; padding: 3px; border: 1px solid #ffedff4d;
+  background: #574261; border-radius: 25px; cursor: pointer; width: 62px;
+}
+.feature-toggle input::before {
+  content: ""; display: block; width: 26px; height: 26px; background: white; border-radius: 50%;
+  box-shadow: 0 1px 4px #170b23aa; transition: transform .18s ease;
+}
+.feature-toggle input:checked { background: linear-gradient(120deg,#dfa7f1,#c58bea); }
+.feature-toggle input:checked::before { transform: translateX(28px); }
+.feature-toggle input:disabled { opacity: .6; cursor: default; }
+.feature-card p { margin: 10px 0 0; color: #f0e1f2; line-height: 1.65; }
+.feature-card p.warning { color: var(--codex); }
+.examples { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 2vw; margin-top: clamp(24px,2vw,36px); }
+.example { color: #ead5ef; display: flex; flex-direction: column; gap: 10px; }
+.command {
+  flex: 1; justify-content: space-between; gap: 8px; background: #0e08175c; border: 1px solid #ca9ede70;
+  color: var(--paper); border-radius: 11px; padding: 6px 8px 6px 16px;
+}
+.command code { font: clamp(12px,.89vw,15px)/1.6 var(--mono); user-select: all; }
+#settings-panel .copy { padding: 0; width: 38px; flex-shrink: 0; border-color: transparent; background-color: transparent; background-image: none; }
+#settings-panel .copy:hover { background-color: #c8a6d325; }
+#settings-feedback { display: flex; align-items: center; gap: 16px; color: #ebc9fd; min-height: 26px; font-size: 13px; }
+#settings-panel footer { border-top: 1px solid var(--rule); padding-top: 22px; }
+#settings-panel footer button { min-height: 44px; padding-inline: clamp(18px,2vw,38px); }
+#settings-panel #restore-features { margin-right: auto; border-color: transparent; padding-left: 4px; background: none; color: #e6cfed; }
+#restore-features:enabled:hover { text-decoration: underline; }
+#settings-panel #save-features {
+  color: #240e2f; background: linear-gradient(120deg,#f5d6ff,#dba5f8);
+  border-color: #f6d7ff; box-shadow: inset 0 1px 3px #fff9, 0 3px 20px #b566fa28;
+}
+#save-features:enabled:hover { filter: brightness(1.1); }
+@media (max-width: 1150px) {
+  #settings-panel .categories button { padding-inline: 12px; }
+  #settings-panel .categories { flex-wrap: wrap; mask-image: none; padding-right: 0; }
+}
+@media (max-width: 920px) {
+  #settings-panel nav span { flex: 1; padding: 7px; }
+  #settings-panel .categories { flex-wrap: nowrap; }
+  #settings-panel .library-intro::before { inset: 0 0 20% 30%; }
+  .examples { grid-template-columns: 1fr; gap: 16px; }
+}
+@media (max-width: 735px) {
+  #settings-panel .library-header { position: static; }
+  #settings-panel .brand { font-size: 29px; gap: 6px; }
+  #settings-panel .mark { font-size: 33px; }
+  #settings-panel .library-bar { gap: 10px; }
+  #settings-panel .model-search { order: 3; flex-basis: 100%; }
+  #settings-panel .exit { margin-left: auto; }
+  #settings-panel nav button, #settings-panel nav span { padding: 6px 4px; font-size: 11px; gap: 5px; }
+  #settings-panel .library-intro h2 { font-size: clamp(40px, 12vw, 60px); }
+  #settings-panel .library-intro::before { inset: -15% -12px 40% 35%; opacity: .42; }
+  #settings-panel .categories { padding-bottom: 12px; }
+  #settings-panel .library-intro { gap: 9px; padding: 16px 0; }
+  #settings-panel .categories button { padding-block: 6px; }
+  #settings-panel h3 { margin-top: 16px; }
+  #settings-panel section > p { margin-bottom: 17px; }
+  .feature-card header { flex-wrap: wrap; }
+  #settings-panel .emblem { width: 42px; }
+  .feature-card h4 { flex: 1; min-width: calc(100% - 54px); font-size: clamp(26px,6.8vw,34px); }
+  .feature-toggle { width: 100%; justify-content: space-between; margin: 7px 0 0; }
+  .example { gap: 6px; }
+  .command { padding: 4px 4px 4px 10px; gap: 4px; }
+  .command code { font-size: 12px; }
+  #settings-panel footer { flex-wrap: wrap; padding-top: 14px; }
+  #settings-panel footer button { flex: 1; padding-inline: 12px; }
+  #settings-panel #restore-features { flex-basis: 100%; justify-content: flex-start; }
+  #settings-panel .library-body { padding-bottom: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #settings-panel[open], #settings-panel *, .feature-toggle input::before { animation: none; transition: none; }
+}

@@ -2,6 +2,9 @@
 # Location: $HYBRID_LLMS_CONFIG, else ~/.config/hybrid-llms/config.
 # Print the effective values with: hybrid-llms config
 
+# ---------- optional Codex features (0 = disabled, 1 = enabled) ----------
+suggest_advanced_prompts = 0
+
 # ---------- local model ----------
 # managed: run models from models_dir yourself (GGUF -> llama-server, MLX folder -> mlx_lm.server)
 # ollama:  use an Ollama server at local_url

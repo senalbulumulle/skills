@@ -7,7 +7,9 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="models.css">
-  <script src="models.js" defer></script>
+  <link rel="stylesheet" href="settings.css">
+  <script type="module" src="models.js"></script>
+  <script type="module" src="settings.js"></script>
   <script src="runtime.js" defer></script>
 </head>
 <body>
@@ -70,15 +72,70 @@
       </div>
     </main>
   </div>
-  <dialog id="settings-panel" class="glass tool-panel" aria-labelledby="settings-title">
-    <header><h2 id="settings-title">Settings</h2><form method="dialog"><button aria-label="Close settings">Close</button></form></header>
-    <label class="setting-row" for="refresh-interval">Refresh interval
-      <select id="refresh-interval">
-        <option value="1000">1 second</option>
-        <option value="2000">2 seconds</option>
-        <option value="5000">5 seconds</option>
-      </select>
-    </label>
+  <dialog id="settings-panel" aria-labelledby="settings-title">
+    <header class="library-header">
+      <div class="library-bar">
+        <span class="brand"><span class="mark" aria-hidden="true">∞</span>Hybrid-LLM</span>
+        <nav aria-label="Dashboard">
+          <button id="to-overview" data-icon="compass">Overview</button>
+          <button id="to-models" data-icon="layers">LLMs</button>
+          <span aria-current="page" data-icon="settings">Settings</span>
+        </nav>
+        <label class="model-search"><span data-icon="search"></span>
+          <input id="feature-query" type="search" placeholder="Search features" aria-label="Search features" maxlength="100">
+        </label>
+        <button class="exit" aria-label="Close settings" data-icon="close" autofocus></button>
+      </div>
+    </header>
+    <div class="library-body">
+      <div class="library-intro">
+        <div>
+          <h2 id="settings-title">Runtime <i>settings</i></h2>
+          <div class="config-location" data-icon="folder"><span id="config-location"></span></div>
+        </div>
+        <div id="settings-machine"></div>
+      </div>
+      <div class="categories" role="group" aria-label="Settings sections">
+        <button data-section="general" data-icon="filter">General</button>
+        <button data-section="local" data-icon="monitor">Local model</button>
+        <button data-section="cloud" data-icon="cloud">Cloud</button>
+        <button data-section="routing" data-icon="route">Routing</button>
+        <button data-section="server" data-icon="server">Server</button>
+        <button data-section="advanced" data-icon="code">Advanced</button>
+        <button data-section="features" data-icon="puzzle" aria-pressed="true">Features</button>
+      </div>
+      <section id="general-settings" hidden>
+        <h3>General</h3>
+        <label class="library-row setting-row" for="refresh-interval">Refresh interval
+          <select id="refresh-interval">
+            <option value="1000">1 second</option>
+            <option value="2000">2 seconds</option>
+            <option value="5000">5 seconds</option>
+          </select>
+        </label>
+        <p>Applies immediately in this browser.</p>
+      </section>
+      <section id="runtime-settings" hidden>
+        <h3></h3>
+        <p>Current configuration. Edit the file shown above to change these values.</p>
+        <dl class="library-row"></dl>
+      </section>
+      <section id="features" aria-labelledby="feature-heading">
+        <h3 id="feature-heading">Features</h3>
+        <p>Choose which optional tools are available in Codex.</p>
+        <div id="feature-cards"></div>
+        <p id="no-features" class="empty" role="status" hidden>No matching features. Try another name or command.</p>
+      </section>
+      <div id="settings-feedback">
+        <span role="status"></span>
+        <button id="retry-features" hidden>Retry</button>
+      </div>
+      <footer>
+        <button id="restore-features" data-icon="reset">Restore defaults</button>
+        <button id="cancel-features">Cancel</button>
+        <button id="save-features" disabled>Save changes</button>
+      </footer>
+    </div>
   </dialog>
   <dialog id="about-panel" class="glass tool-panel" aria-labelledby="about-title">
     <header><h2 id="about-title">About</h2><form method="dialog"><button aria-label="Close about">Close</button></form></header>
