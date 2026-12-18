@@ -16,6 +16,16 @@ build/hybrid-llms help
 
 Run `scripts/install.sh` to install `hybrid-llms` in `~/.local/bin`. If the installer finds the Codex CLI or its configuration directory, it registers the MCP server. Restart Codex to load it.
 
+## Run the web UI
+
+From the repository root, run the following command to build Hybrid-LLM if needed and start the local dashboard.
+
+```sh
+make ui
+```
+
+Open [localhost:8000](http://localhost:8000/) in your browser. Press `Ctrl+C` in the terminal to stop the server.
+
 ## Research
 
 The [research tools](research/README.md) support web searches and CVE lookups. The `local_research` tool uses a local model to write a search query and draft an answer from the results. It returns the draft and sources together.
