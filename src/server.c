@@ -4,6 +4,7 @@
 #include "http.h"
 #include "hybrid.h"
 #include "local.h"
+#include "ui_events.h"
 
 #include <errno.h>
 #include <math.h>
@@ -48,6 +49,7 @@ static void send_object(int fd, int code, json *data)
 }
 static void error_response(int fd, int code, const char *type, const char *message)
 {
+    ui_http_fault(code, type);
     json *e = json_new_obj(), *obj = json_new_obj();
     json_set_str(e, "message", message);
     json_set_str(e, "type", type);
@@ -266,9 +268,11 @@ static void inference(int fd, const config *c, const json *data, int chat)
     }
     char err[1024];
     int rc;
-    if (local)
+    if (local) {
+        ui_run ui = ui_direct_start("local");
         rc = local_chat(c, messages, q.local_model, &answer, NULL, 0, err, sizeof err);
-    else {
+        ui_direct_end(&ui, rc);
+    } else {
         hybrid_res r;
         rc = hybrid_run(c, &q, &r, err, sizeof err);
         if (!rc) {
@@ -336,6 +340,9 @@ static void handle(connection *conn, http_req *req)
         error_response(fd, 405, "invalid_request_error", "Unsupported method");
         return;
     }
+    config request_config;
+    config_for_request(&request_config, c);
+    c = &request_config;
     if (models)
         send_object(fd, 200, model_list_response(c));
     else if (status) {

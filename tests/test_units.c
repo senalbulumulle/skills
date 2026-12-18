@@ -405,6 +405,11 @@ int main(void)
         perror("mkdtemp");
         return 1;
     }
+    /* Keep synthetic model runs out of the user's dashboard. */
+    if (setenv("HOME", root, 1) != 0) {
+        perror("setenv");
+        return 1;
+    }
     test_json();
     test_argv();
     test_strings();

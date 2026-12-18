@@ -167,23 +167,16 @@ void models_free(model_list *list)
     free(list->v);
     *list = (model_list){0};
 }
-int models_resolve(const config *c, const char *want, model_info *m, char *err, size_t cap)
+model_info *models_match(model_list list, const char *want, char *err, size_t cap)
 {
-    *m = (model_info){0};
-    if (!want)
-        want = "";
+    if (cap)
+        *err = 0;
     if (*want == '/') {
-        if (!classify(want, m)) {
-            snprintf(err, cap, "unsupported model path: %s", want);
-            return -1;
-        }
-        m->path = xstrdup(want);
-        m->name = xstrdup(basename_of(want));
-        return 0;
+        for (size_t i = 0; i < list.n; ++i)
+            if (!strcmp(want, list.v[i].path))
+                return &list.v[i];
+        return NULL;
     }
-    model_list list;
-    if (models_scan(c, &list, err, cap))
-        return -1;
     /*
      * Track ties only at the strongest rank seen so far. A later exact match can resolve
      * an earlier substring tie. With an empty selector, the sorted list supplies the
@@ -213,10 +206,33 @@ int models_resolve(const config *c, const char *want, model_info *m, char *err, 
     if (tied != selected) {
         snprintf(err, cap, "ambiguous model '%s': matches '%s' and '%s'; use an exact model name",
                  want, list.v[selected].name, list.v[tied].name);
-    } else if (best < 4) {
-        *m = list.v[selected];
-        list.v[selected] = (model_info){0};
-    } else
+        return NULL;
+    }
+    return best < 4 ? &list.v[selected] : NULL;
+}
+
+int models_resolve(const config *c, const char *want, model_info *m, char *err, size_t cap)
+{
+    *m = (model_info){0};
+    if (!want)
+        want = "";
+    if (*want == '/') {
+        if (!classify(want, m)) {
+            snprintf(err, cap, "unsupported model path: %s", want);
+            return -1;
+        }
+        m->path = xstrdup(want);
+        m->name = xstrdup(basename_of(want));
+        return 0;
+    }
+    model_list list;
+    if (models_scan(c, &list, err, cap))
+        return -1;
+    model_info *selected = models_match(list, want, err, cap);
+    if (selected) {
+        *m = *selected;
+        *selected = (model_info){0};
+    } else if (cap && !*err)
         snprintf(err, cap, "no model matching '%s' in %s", want, c->models_dir);
     models_free(&list);
     return m->path ? 0 : -1;

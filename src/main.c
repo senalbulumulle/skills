@@ -5,6 +5,7 @@
 #include "mcp.h"
 #include "research.h"
 #include "server.h"
+#include "ui_events.h"
 
 #include <errno.h>
 #include <signal.h>
@@ -171,7 +172,10 @@ static int generate(const config *c, const char *command, int argc, char **args)
     char err[1024];
     if (direct) {
         sbuf answer = {0};
-        if (cloud_ask(c, CLOUD_CODEX, q.prompt, &answer, err, sizeof err))
+        ui_run ui = ui_direct_start("cloud");
+        int result = cloud_ask(c, CLOUD_CODEX, q.prompt, &answer, err, sizeof err);
+        ui_direct_end(&ui, result);
+        if (result)
             rc = report(err);
         else {
             puts(answer.s);
@@ -296,6 +300,7 @@ static int command(config *c, const char *name, int argc, char **args)
     }
     if (!strcmp(name, "status")) {
         json *status = json_new_obj();
+        json_set_str(status, "config_file", c->loaded_from);
         json_set_str(status, "version", HYBRID_VERSION);
         json_set_str(status, "default_cloud", c->default_cloud);
         json_set_str(status, "mcp_cloud", c->mcp_cloud);

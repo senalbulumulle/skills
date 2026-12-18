@@ -6,10 +6,6 @@ use crossterm::{
     execute,
     terminal::{self, EnterAlternateScreen, LeaveAlternateScreen},
 };
-use image::{
-    GrayImage,
-    imageops::{self, FilterType},
-};
 use ratatui::{
     Frame, Terminal,
     backend::CrosstermBackend,
@@ -32,94 +28,63 @@ const LILAC: Color = Color::Rgb(204, 166, 245);
 const MUTED: Color = Color::Rgb(168, 133, 183);
 const DOTS: [[u8; 4]; 2] = [[1, 2, 4, 64], [8, 16, 32, 128]];
 
-struct Artwork {
-    silk: GrayImage,
-    title: GrayImage,
-}
+// Row-major background luminance and packed title dots (low bit first).
+const SILK: &[u8; 256 * 144] = include_bytes!("../assets/silk.luma");
+const TITLE: &[u8; 832 * 82 / 8] = include_bytes!("../assets/title.mask");
 
-impl Artwork {
-    fn load() -> Self {
-        let mut source =
-            image::load_from_memory(include_bytes!("../../docs/concepts/hybrid-task.png"))
-                .expect("embedded HYBRID artwork")
-                .into_luma8();
-        let title = imageops::crop_imm(&source, 422, 95, 832, 82).to_image();
-        // These regions contain the reference's foreground UI. The terminal draws
-        // them at its own resolution, leaving the surrounding silk free to move.
-        for (x, y, w, h) in [
-            (420, 93, 837, 85),
-            (673, 301, 321, 327),
-            (697, 656, 279, 65),
-            (24, 879, 295, 39),
-        ] {
-            for row in y..y + h {
-                for col in x..x + w {
-                    source.put_pixel(col, row, image::Luma([9]));
-                }
-            }
-        }
-        Self {
-            silk: imageops::resize(&source, 256, 144, FilterType::Triangle),
-            title,
+fn paint(b: &mut Buffer, a: Rect, time: f64) {
+    if a.is_empty() {
+        return;
+    }
+    for y in 0..a.height {
+        let v = f64::from(y) / f64::from(a.height);
+        let wave = (v * 6.5 + time * 0.38).sin() * 0.017;
+        for x in 0..a.width {
+            let u = f64::from(x) / f64::from(a.width);
+            let sx = ((u + wave).clamp(0., 1.) * 255.) as usize;
+            let sy = ((v + (u * 6. + time * 0.31).sin() * 0.022).clamp(0., 1.) * 143.) as usize;
+            let l = SILK[sy * 256 + sx];
+            let d = l.saturating_sub(9);
+            let ch = match d {
+                0..=2 => ' ',
+                3..=6 => '·',
+                7..=13 => '⠂',
+                14..=22 => '⠢',
+                23..=33 => '⡕',
+                34..=46 => '⣿',
+                _ => '▓',
+            };
+            let c = d.saturating_mul(2);
+            b[(x, y)].set_char(ch).set_bg(INK).set_fg(Color::Rgb(
+                42u8.saturating_add(c),
+                18u8.saturating_add(c / 2),
+                52u8.saturating_add(c),
+            ));
         }
     }
-
-    fn paint(&self, b: &mut Buffer, a: Rect, time: f64) {
-        if a.is_empty() {
-            return;
-        }
-        for y in 0..a.height {
-            let v = f64::from(y) / f64::from(a.height);
-            let wave = (v * 6.5 + time * 0.38).sin() * 0.017;
-            for x in 0..a.width {
-                let u = f64::from(x) / f64::from(a.width);
-                let sx = ((u + wave).clamp(0., 1.) * 255.) as u32;
-                let sy = ((v + (u * 6. + time * 0.31).sin() * 0.022).clamp(0., 1.) * 143.) as u32;
-                let l = self.silk[(sx, sy)][0];
-                let d = l.saturating_sub(9);
-                let ch = match d {
-                    0..=2 => ' ',
-                    3..=6 => '·',
-                    7..=13 => '⠂',
-                    14..=22 => '⠢',
-                    23..=33 => '⡕',
-                    34..=46 => '⣿',
-                    _ => '▓',
-                };
-                let c = d.saturating_mul(2);
-                b[(x, y)].set_char(ch).set_bg(INK).set_fg(Color::Rgb(
-                    42u8.saturating_add(c),
-                    18u8.saturating_add(c / 2),
-                    52u8.saturating_add(c),
-                ));
-            }
-        }
-        let w = (a.width / 2).max(1);
-        let h = (a.height / 12).max(1);
-        let top = a.height / 10;
-        if h < 2 || w < 22 {
-            center(b, a.width, top, "H Y B R I D", PEARL, INK);
-            return;
-        }
-        for row in 0..h {
-            for col in 0..w {
-                let mut mask = 0;
-                for (dx, bits) in DOTS.iter().enumerate() {
-                    for (dy, bit) in bits.iter().enumerate() {
-                        let px = (u32::from(col) * 2 + dx as u32) * self.title.width()
-                            / u32::from(2 * w);
-                        let py = (u32::from(row) * 4 + dy as u32) * self.title.height()
-                            / u32::from(4 * h);
-                        if self.title[(px, py)][0] > 140 {
-                            mask |= bit;
-                        }
+    let w = (a.width / 2).max(1);
+    let h = (a.height / 12).max(1);
+    let top = a.height / 10;
+    if h < 2 || w < 22 {
+        center(b, a.width, top, "H Y B R I D", PEARL, INK);
+        return;
+    }
+    for row in 0..h {
+        for col in 0..w {
+            let mut mask = 0;
+            for (dx, bits) in DOTS.iter().enumerate() {
+                for (dy, bit) in bits.iter().enumerate() {
+                    let px = (usize::from(col) * 2 + dx) * 832 / usize::from(2 * w);
+                    let py = (usize::from(row) * 4 + dy) * 82 / usize::from(4 * h);
+                    if TITLE[py * 104 + px / 8] & (1 << (px % 8)) != 0 {
+                        mask |= bit;
                     }
                 }
-                if mask != 0 {
-                    b[((a.width - w) / 2 + col, top + row)]
-                        .set_char(braille(mask))
-                        .set_fg(PEARL);
-                }
+            }
+            if mask != 0 {
+                b[((a.width - w) / 2 + col, top + row)]
+                    .set_char(braille(mask))
+                    .set_fg(PEARL);
             }
         }
     }
@@ -179,19 +144,12 @@ fn ring(b: &mut Buffer, a: Rect, time: f64, aspect: f64) {
         }
     }
 }
-fn draw(
-    f: &mut Frame,
-    art: &Artwork,
-    elapsed: f64,
-    aspect: f64,
-    logs: &VecDeque<String>,
-    details: bool,
-) {
+fn draw(f: &mut Frame, elapsed: f64, aspect: f64, logs: &VecDeque<String>, details: bool) {
     let a = f.area();
     if a.is_empty() {
         return;
     }
-    art.paint(f.buffer_mut(), a, elapsed);
+    paint(f.buffer_mut(), a, elapsed);
     if details {
         let pad = if a.width > 45 { a.width / 9 } else { 0 };
         let top = if a.height > 12 { a.height / 4 } else { 0 };
@@ -300,7 +258,6 @@ fn draw(
 
 pub fn show(path: &Path, watch_owner: bool) -> io::Result<()> {
     let mut reader = BufReader::new(File::open(path)?);
-    let art = Artwork::load();
     terminal::enable_raw_mode()?;
     struct Restore;
     impl Drop for Restore {
@@ -348,16 +305,7 @@ pub fn show(path: &Path, watch_owner: bool) -> io::Result<()> {
                 .clamp(1., 3.)
             })
             .unwrap_or(2.);
-        screen.draw(|f| {
-            draw(
-                f,
-                &art,
-                start.elapsed().as_secs_f64(),
-                aspect,
-                &logs,
-                details,
-            )
-        })?;
+        screen.draw(|f| draw(f, start.elapsed().as_secs_f64(), aspect, &logs, details))?;
         if event::poll(Duration::from_millis(80))? {
             match event::read()? {
                 Event::Key(k) if k.kind == KeyEventKind::Press => match k.code {

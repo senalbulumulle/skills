@@ -34,5 +34,5 @@ say "codex: removed"
 
 "$PY" "$ROOT/scripts/codex_shell.py" "${ZDOTDIR:-$HOME}/.zshrc"
 "$PY" "$ROOT/scripts/codex_shell.py" "${XDG_CONFIG_HOME:-$HOME/.config}/fish/functions/codex.fish"
-rm -f "$BIN" "$PREFIX/bin/hybrid-codex" "$PREFIX/bin/hybrid-tui"
+make -C "$ROOT" uninstall PREFIX="$PREFIX" BINDIR="$PREFIX/bin" >/dev/null
 say "removed $BIN (config kept in $HOME/.config/hybrid-llms)"

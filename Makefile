@@ -4,6 +4,12 @@
 CC      ?= cc
 PREFIX  ?= $(HOME)/.local
 BINDIR  ?= $(PREFIX)/bin
+# Keep the dashboard relocatable alongside the executables.
+UI_ROOT := $(BINDIR)/../share/hybrid-llms
+UIDIR   := $(UI_ROOT)/UI
+UI_FILES := serve.py hub.py downloads.py hardware.py library.py index.html runtime.js models.js models.css style.css handoff.webp \
+            fonts/instrument-serif.woff2 fonts/instrument-serif-italic.woff2 fonts/space-mono.woff2 \
+            fonts/Instrument-Serif-OFL.txt fonts/Space-Mono-OFL.txt
 CFLAGS  ?= -O2
 override CFLAGS += -std=c11 -Wall -Wextra -Wshadow -Wno-unused-parameter -D_DARWIN_C_SOURCE -D_DEFAULT_SOURCE -Isrc
 LDLIBS  += -lpthread -lm -lcurl
@@ -16,17 +22,20 @@ LDLIBS += -ldl
 endif
 
 SRCS := src/util.c src/json.c src/config.c src/http.c src/proc.c src/engine.c src/local.c \
-        src/cloud.c src/research.c src/hybrid.c src/mcp.c src/server.c
+        src/cloud.c src/research.c src/hybrid.c src/mcp.c src/server.c src/ui_events.c
 OBJS := $(SRCS:src/%.c=build/%.o)
 BIN  := build/hybrid-llms
 
-.PHONY: all clean install uninstall test debug check
+.PHONY: all clean install uninstall test debug check ui
 
 TUI := build/tui/release/hybrid-tui
 
 all: $(BIN) $(TUI)
 
-$(TUI): tui/Cargo.toml tui/Cargo.lock $(wildcard tui/src/*.rs) docs/concepts/hybrid-task.png | build
+ui: $(BIN)
+	python3 UI/serve.py
+
+$(TUI): tui/Cargo.toml tui/Cargo.lock $(wildcard tui/src/*.rs) tui/assets/silk.luma tui/assets/title.mask | build
 	cargo build --locked --release --manifest-path tui/Cargo.toml --target-dir build/tui
 
 build:
@@ -59,16 +68,21 @@ test: $(BIN) $(TUI) build/test_units
 	cargo test --locked --manifest-path research/Cargo.toml
 	./build/test_units
 	sh tests/test_mcp.sh ./$(BIN)
+	python3 tests/test_models.py
 	python3 tests/test_server.py ./$(BIN)
 	python3 tests/test_tui.py ./$(TUI)
 
 install: $(BIN) $(TUI)
-	mkdir -p "$(BINDIR)"
+	mkdir -p "$(BINDIR)" "$(UIDIR)/fonts"
 	install -m 0755 $(BIN) "$(BINDIR)/hybrid-llms"
 	install -m 0755 $(TUI) scripts/hybrid-codex "$(BINDIR)/"
+	set -e; for file in $(UI_FILES); do install -m 0644 "UI/$$file" "$(UIDIR)/$$file"; done
+	install -m 0755 scripts/hybrid-ui "$(BINDIR)/hybrid-ui"
 
 uninstall:
-	rm -f "$(BINDIR)/hybrid-llms" "$(BINDIR)/hybrid-tui" "$(BINDIR)/hybrid-codex"
+	rm -f "$(BINDIR)/hybrid-llms" "$(BINDIR)/hybrid-tui" "$(BINDIR)/hybrid-codex" "$(BINDIR)/hybrid-ui"
+	set -e; for file in $(UI_FILES); do rm -f "$(UIDIR)/$$file"; done
+	rmdir "$(UIDIR)/fonts" "$(UIDIR)" "$(UI_ROOT)" 2>/dev/null || true
 
 clean:
 	rm -rf build

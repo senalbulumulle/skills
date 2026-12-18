@@ -3,6 +3,7 @@
 #include "hybrid.h"
 #include "local.h"
 #include "research.h"
+#include "ui_events.h"
 
 #include <fcntl.h>
 #include <math.h>
@@ -226,8 +227,10 @@ static json *invoke(const config *c, const char *name, const json *args, const c
     }
     if (prompt) {
         sbuf answer = {0}, note = {0};
+        int cloud = !strcmp(name, "cloud_ask");
+        ui_run ui = ui_direct_start(cloud ? "cloud" : "local");
         int rc;
-        if (!strcmp(name, "cloud_ask"))
+        if (cloud)
             rc = cloud_ask(c, CLOUD_CODEX, prompt, &answer, err, sizeof err);
         else {
             char model[512];
@@ -236,6 +239,7 @@ static json *invoke(const config *c, const char *name, const json *args, const c
             if (!rc)
                 sb_printf(&note, "[hybrid] local_model=%s", model);
         }
+        ui_direct_end(&ui, rc);
         json *r = tool_result(rc ? err : answer.s, note.s, rc);
         sb_free(&answer);
         sb_free(&note);
@@ -267,16 +271,18 @@ static void *run(void *opaque)
     session *s = j->owner;
     json *params = json_get(j->request, "params");
     const json *id = json_get(j->request, "id");
+    config request_config;
+    config_for_request(&request_config, s->cfg);
     if (j->research) {
         int status;
-        char *text = research_execute(s->cfg, params, &status);
+        char *text = research_execute(&request_config, params, &status);
         if (status == -32602)
             reply(id, json_new_str(text), status);
         else
             reply(id, tool_result(text, NULL, status != 0), 0);
         hybrid_research_free(text);
     } else {
-        reply(id, invoke(s->cfg, json_get_str(params, "name"), json_get(params, "arguments"),
+        reply(id, invoke(&request_config, json_get_str(params, "name"), json_get(params, "arguments"),
                          j->client, json_get(params, "_meta")), 0);
     }
     json_free(j->request);

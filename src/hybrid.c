@@ -1,5 +1,6 @@
 #include "hybrid.h"
 #include "local.h"
+#include "ui_events.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -39,6 +40,7 @@ typedef struct {
     hybrid_res *res;
     char *err;
     size_t cap;
+    ui_run ui;
 } run;
 
 static void review(run *r, const char *why)
@@ -66,6 +68,8 @@ static int generate(run *r, int codex, const char *step, const char *instruction
     int rc;
     long long start = now_ms();
     size_t in;
+    const char *backend = codex ? "cloud" : "local";
+    ui_step(&r->ui, "step-start", backend, step, 0);
     if (r->req->progress)
         r->req->progress(r->req->progress_context, codex ? "Started cloud step" : "Started local step", step);
     if (codex) {
@@ -87,11 +91,13 @@ static int generate(run *r, int codex, const char *step, const char *instruction
     }
     if (r->req->progress)
         r->req->progress(r->req->progress_context, rc ? "Failed step" : "Finished step", step);
+    long long elapsed = now_ms() - start;
+    ui_step(&r->ui, rc ? "step-failed" : "step-done", backend, step, elapsed);
     json *event = json_new_obj();
     json_set_str(event, "step", step);
-    json_set_str(event, "backend", codex ? "cloud" : "local");
+    json_set_str(event, "backend", backend);
     json_set_str(event, "model", model);
-    json_set_num(event, "ms", (double)(now_ms() - start));
+    json_set_num(event, "ms", (double)elapsed);
     json_set_num(event, "chars_in", (double)in);
     json_set_num(event, "chars_out", (double)out->len);
     json_set_bool(event, "ok", !rc);
@@ -264,7 +270,7 @@ int hybrid_run(const config *c, const hybrid_req *q, hybrid_res *result, char *e
         snprintf(err, cap, "prompt is required");
         return -1;
     }
-    run r = {c, q, result, err, cap};
+    run r = {.cfg = c, .req = q, .res = result, .err = err, .cap = cap};
     sbuf input = {0}, answer = {0};
     sb_puts(&input, q->prompt);
     section(&input, "context", q->context);
@@ -272,6 +278,7 @@ int hybrid_run(const config *c, const hybrid_req *q, hybrid_res *result, char *e
         result->used = strlen(q->prompt) + (q->context ? strlen(q->context) : 0) > c->compress_threshold
                            ? S_COMPRESS
                            : S_CASCADE;
+    r.ui = ui_run_start(strategy_name(result->used));
     if (q->progress)
         q->progress(q->progress_context, "Selected strategy", strategy_name(result->used));
     int rc;
@@ -301,6 +308,7 @@ int hybrid_run(const config *c, const hybrid_req *q, hybrid_res *result, char *e
         snprintf(err, cap, "unknown strategy");
         rc = -1;
     }
+    ui_run_end(&r.ui, rc ? "failed" : result->needs_host ? "host-review" : "complete");
     if (!rc)
         result->answer = sb_take(&answer);
     sb_free(&answer);

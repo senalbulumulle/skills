@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+# Use this installation's runtime even when its bin directory is outside PATH.
+bindir=$(CDPATH= cd -P "$(dirname "$0")" && pwd)
+export PATH="$bindir:$PATH"
+exec python3 "$bindir/../share/hybrid-llms/UI/serve.py" "$@"

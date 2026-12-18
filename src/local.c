@@ -132,7 +132,7 @@ int local_simple(const config *c, const char *system, const char *prompt, const 
     return rc;
 }
 
-json *local_models_json(const config *c, char *err, size_t cap)
+static json *model_inventory(const config *c, json *status, char *err, size_t cap)
 {
     json *result = json_new_arr();
     if (!strcmp(c->local_api, "managed")) {
@@ -147,6 +147,11 @@ json *local_models_json(const config *c, char *err, size_t cap)
             json_set_str(entry, "kind", model_kind_name(models.v[i].kind));
             json_set_num(entry, "size_gb", models.v[i].size / 1e9);
             json_push(result, entry);
+        }
+        if (status) {
+            const model_info *selected = models_match(models, c->local_model, NULL, 0);
+            if (selected)
+                json_set_str(status, "selected_model", selected->name);
         }
         models_free(&models);
     } else {
@@ -169,8 +174,15 @@ json *local_models_json(const config *c, char *err, size_t cap)
             json_push(result, entry);
         }
         json_free(reply);
+        if (status && *c->local_model)
+            json_set_str(status, "selected_model", c->local_model);
     }
     return result;
+}
+
+json *local_models_json(const config *c, char *err, size_t cap)
+{
+    return model_inventory(c, NULL, err, cap);
 }
 
 json *local_status_json(const config *c)
@@ -186,7 +198,7 @@ json *local_status_json(const config *c)
     } else
         json_set_str(status, "url", c->local_url);
     char err[512];
-    json *models = local_models_json(c, err, sizeof err);
+    json *models = model_inventory(c, status, err, sizeof err);
     json_set_bool(status, "reachable", models != NULL);
     if (models)
         json_set(status, "models", models);

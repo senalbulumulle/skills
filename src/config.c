@@ -223,6 +223,20 @@ int config_load(config *c, const char *path, char *err, size_t cap)
     return rc;
 }
 
+void config_for_request(config *request, const config *server)
+{
+    *request = *server;
+    config current;
+    config_defaults(&current);
+    const char *path = *server->loaded_from ? server->loaded_from : NULL;
+    char err[512];
+    if (config_load(&current, path, err, sizeof err) || strcmp(current.local_api, server->local_api))
+        return;
+    /* Keep startup settings (including the listener and credentials) and pin the
+     * model for the full request, even when a strategy runs several local steps. */
+    strcpy(request->local_model, current.local_model);
+}
+
 void config_print(const config *c)
 {
     printf("# configuration: %s\n", *c->loaded_from ? c->loaded_from : "defaults and environment");

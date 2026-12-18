@@ -43,6 +43,10 @@ if [ "$BUILD" = 1 ]; then
 fi
 [ -x "$BIN" ] || { echo "install.sh: $BIN not found (build first or drop --no-build)" >&2; exit 1; }
 say "installed $BIN"
+if [ -x "$PREFIX/bin/hybrid-ui" ]; then
+  say "run $PREFIX/bin/hybrid-ui to serve the dashboard at http://localhost:8000/"
+  say "open http://localhost:8000/#models to discover and manage local models"
+fi
 
 CFG_DIR="$HOME/.config/hybrid-llms"
 if [ ! -f "$CFG_DIR/config" ]; then

@@ -78,6 +78,8 @@ void config_defaults(config *c);
 /* Load from path (or the default location when NULL), then apply env overrides.
  * A missing default file is not an error. Returns 0 on success. */
 int config_load(config *c, const char *path, char *err, size_t errlen);
+/* Snapshot the selected model once for each request in a long-lived server. */
+void config_for_request(config *request, const config *server);
 /*
  * Set one key; returns 0 on success, -1 for unknown key / bad value.
  */

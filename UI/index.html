@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Runtime overview · Hybrid-LLM</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="models.css">
+  <script src="models.js" defer></script>
+  <script src="runtime.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="masthead glass">
+      <span class="brand"><span class="mark" aria-hidden="true">∞</span>Hybrid-LLM</span>
+      <span class="location">Overview</span>
+      <nav class="header-actions" aria-label="Dashboard tools">
+        <button type="button" aria-haspopup="dialog" aria-controls="settings-panel">Settings</button>
+        <button type="button" aria-haspopup="dialog" aria-controls="about-panel">About</button>
+        <button type="button" aria-haspopup="dialog" aria-controls="models-panel">LLMs</button>
+      </nav>
+      <span class="session" role="status">Connecting…</span>
+    </header>
+    <main>
+      <h1>Runtime <i>overview</i></h1>
+      <noscript>Enable JavaScript to view live telemetry.</noscript>
+      <section class="handoff glass" aria-labelledby="handoff-title">
+        <div class="route">
+          <h2 id="handoff-title">Request <i>handoff</i></h2>
+          <figure class="ribbon" data-signal="none" aria-label="Waiting for telemetry">
+            <img src="handoff.webp" alt="">
+            <div class="stations" aria-hidden="true">
+              <span class="local">Local</span><span class="seam">Waiting for telemetry</span><span class="codex">Codex</span>
+            </div>
+            <div class="durations" aria-hidden="true"><span>—</span><span>—</span></div>
+          </figure>
+        </div>
+        <dl class="metrics">
+          <div><dt>Step time</dt><dd class="total"><span>—</span> <i hidden>s</i></dd></div>
+          <div><dt>Strategy</dt><dd>—</dd></div>
+        </dl>
+      </section>
+      <div class="details">
+        <section class="glass panel" aria-labelledby="latency-title">
+          <div class="panel-head">
+            <h2 id="latency-title">Step <i>latency</i></h2>
+            <div class="legend"><span class="local">Local</span><span class="codex">Codex</span></div>
+          </div>
+          <figure class="chart" aria-label="Waiting for step measurements">
+            <div class="scale" aria-hidden="true"><span>—</span><span>—</span><span>—</span></div>
+            <div class="plot" aria-hidden="true">
+              <svg viewBox="0 0 600 100" preserveAspectRatio="none">
+                <path class="grid" d="M0 1H600 M0 50H600 M0 99H600 M1 0V100 M200 0V100 M400 0V100 M599 0V100"/>
+                <path class="local"/>
+                <path class="codex"/>
+                <path class="fault-ticks"/>
+              </svg>
+            </div>
+            <div class="times" aria-hidden="true"><span>—</span><span>—</span><span>—</span><span>—</span></div>
+            <figcaption>Waiting for telemetry</figcaption>
+          </figure>
+        </section>
+        <section class="glass panel faults" aria-labelledby="fault-title">
+          <h2 id="fault-title">Recent <i>faults</i></h2>
+          <ul>
+            <li>Waiting for telemetry</li>
+          </ul>
+        </section>
+      </div>
+    </main>
+  </div>
+  <dialog id="settings-panel" class="glass tool-panel" aria-labelledby="settings-title">
+    <header><h2 id="settings-title">Settings</h2><form method="dialog"><button aria-label="Close settings">Close</button></form></header>
+    <label class="setting-row" for="refresh-interval">Refresh interval
+      <select id="refresh-interval">
+        <option value="1000">1 second</option>
+        <option value="2000">2 seconds</option>
+        <option value="5000">5 seconds</option>
+      </select>
+    </label>
+  </dialog>
+  <dialog id="about-panel" class="glass tool-panel" aria-labelledby="about-title">
+    <header><h2 id="about-title">About</h2><form method="dialog"><button aria-label="Close about">Close</button></form></header>
+
+  </dialog>
+  <dialog id="models-panel" aria-labelledby="models-title">
+    <header class="library-header">
+      <div class="library-bar">
+        <h2 id="models-title"><span class="mark" aria-hidden="true">∞</span> LLMs</h2>
+        <nav aria-label="Model library">
+          <button data-tab="discover" aria-current="page" data-icon="compass">Discover</button>
+          <button data-tab="installed" data-icon="layers">Installed</button>
+          <button data-tab="downloads" data-icon="download">Downloads<span id="job-count"></span></button>
+        </nav>
+        <label class="model-search"><span data-icon="search"></span>
+          <input id="model-query" type="search" maxlength="100" placeholder="Search Hugging Face" aria-label="Search Hugging Face">
+        </label>
+        <form method="dialog"><button class="exit" aria-label="Close model library" data-icon="close"></button></form>
+      </div>
+    </header>
+    <div class="library-body">
+      <div class="library-intro">
+        <div>
+          <h2 id="library-heading">Discover <i>models</i></h2>
+          <div id="library-subtitle"></div>
+        </div>
+        <div id="machine"></div>
+      </div>
+      <div id="local-summary"></div>
+      <p role="status" id="models-status"></p>
+      <section id="discover" aria-label="Discover models">
+        <div class="categories" aria-label="Categories" role="group">
+          <button data-category="recommended" data-icon="spark" aria-pressed="true">For your Mac</button>
+          <button data-category="trending" data-icon="trend">Trending</button>
+          <button data-category="coding" data-icon="code">Coding</button>
+          <button data-category="reasoning" data-icon="orbit">Reasoning</button>
+          <button data-category="general" data-icon="globe">General</button>
+          <button data-category="tiny" data-icon="bolt">Under 1B</button>
+          <button data-category="recent" data-icon="clock">Recently updated</button>
+        </div>
+        <div class="catalog-tools">
+          <h3 id="category-heading">Recommended for your Mac</h3>
+          <button id="filter-toggle" data-icon="filter" aria-expanded="false" aria-controls="model-filters">Filters</button>
+          <select id="model-sort" aria-label="Sort models">
+            <option value="best">Best match</option><option value="popular">Popularity</option>
+            <option value="downloads">Downloads</option><option value="likes">Likes</option>
+            <option value="size">Smallest file</option><option value="recent">Last updated</option>
+          </select>
+        </div>
+        <form id="model-filters" hidden>
+          <label>Parameters<select name="params"><option value="">Up to 4B</option><option value="1">Under 1B</option><option value="2">1B to 2B</option><option value="4">2B to 4B</option></select></label>
+          <label>File size<select name="size"><option value="">Any size</option><option value="0.5">Up to 500 MB</option><option value="1">Up to 1 GB</option><option value="2">Up to 2 GB</option><option value="4">Up to 4 GB</option></select></label>
+          <label>Quantization<select name="quant"><option value="">Any quant</option></select></label>
+          <label>Model family<select name="family"><option value="">All families</option></select></label>
+          <label>License<select name="license"><option value="">All licenses</option></select></label>
+          <label>Intended use<select name="use"><option value="">Any use</option><option>Instruction</option><option>General</option><option>Coding</option><option>Reasoning</option></select></label>
+          <label>Compatibility<select name="fit"><option value="">Any fit</option><option>Excellent fit</option><option>Good fit</option><option>Limited memory</option><option>Incompatible</option></select></label>
+          <button type="reset">Clear filters</button>
+        </form>
+        <div id="catalog" class="catalog"></div>
+        <div id="more" aria-live="polite"></div>
+      </section>
+      <section id="installed" aria-label="Installed models" hidden></section>
+      <section id="downloads" aria-label="Downloads" hidden></section>
+    </div>
+    <dialog class="glass" id="model-detail" aria-labelledby="detail-heading"></dialog>
+  </dialog>
+</body>
+</html>
