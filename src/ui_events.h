@@ -11,6 +11,8 @@ typedef struct {
 
 ui_run ui_run_start(const char *strategy);
 void ui_step(const ui_run *run, const char *phase, const char *backend, const char *step, long long ms);
+void ui_team(const ui_run *run, const char *stage, const char *model, int round, int limit,
+             const long long *times, int tokens);
 void ui_run_end(ui_run *run, const char *phase);
 /* Direct model calls bypass the hybrid strategy runner but still have one measured step. */
 ui_run ui_direct_start(const char *backend);

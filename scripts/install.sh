@@ -62,11 +62,16 @@ case ":$PATH:" in *":$PREFIX/bin:"*) ;; *) say "note: add $PREFIX/bin to PATH" ;
 # ---------- Codex ----------
 if have codex || [ -d "${CODEX_HOME:-$HOME/.codex}" ]; then
   CODEX_DIR="${CODEX_HOME:-$HOME/.codex}"
-  for name in hybrid suggest_advanced_prompts; do
+  for name in hybrid suggest_advanced_prompts team_work_mode; do
     skill="$CODEX_DIR/skills/$name"
     if [ ! -e "$skill/SKILL.md" ]; then
       mkdir -p "$skill"
       install -m 0644 "$ROOT/integrations/skills/$name/SKILL.md" "$skill/SKILL.md"
+      if [ -f "$ROOT/integrations/skills/$name/agents/openai.yaml" ] && [ ! -e "$skill/agents/openai.yaml" ]; then
+        mkdir -p "$skill/agents"
+        install -m 0644 "$ROOT/integrations/skills/$name/agents/openai.yaml" "$skill/agents/openai.yaml"
+        touch "$skill/.installed-policy"
+      fi
       touch "$skill/.installed-by-hybrid-llms"
     fi
   done

@@ -304,6 +304,10 @@ static int command(config *c, const char *name, int argc, char **args)
         json *state = json_new_obj(), *flags = json_new_obj();
         json_set_str(state, "config_file", c->loaded_from);
         json_set_bool(flags, "suggest_advanced_prompts", c->features.suggest_advanced_prompts);
+        json_set_bool(flags, "team_work_mode", c->features.team_work_mode);
+        json_set_bool(flags, "team_work_progress", c->features.team_work_progress);
+        json_set_num(flags, "team_work_max_rounds", c->features.team_work_max_rounds);
+        json_set_str(flags, "team_work_local_model", c->features.team_work_local_model);
         json_set(state, "features", flags);
         /* Only expose fields shown by the dashboard. Never dump credentials or command lines. */
         json *runtime = json_new_obj();

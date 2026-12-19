@@ -4,6 +4,10 @@
 
 # ---------- optional Codex features (0 = disabled, 1 = enabled) ----------
 suggest_advanced_prompts = 0
+team_work_mode = 0
+team_work_max_rounds = 3
+team_work_local_model =
+team_work_progress = 1
 
 # ---------- local model ----------
 # managed: run models from models_dir yourself (GGUF -> llama-server, MLX folder -> mlx_lm.server)

@@ -8,6 +8,10 @@
 
 typedef struct {
     int suggest_advanced_prompts;
+    int team_work_mode;
+    int team_work_max_rounds;
+    int team_work_progress;
+    char team_work_local_model[512];
 } feature_flags;
 
 typedef struct {

@@ -13,6 +13,12 @@
 #include <strings.h>
 #include <unistd.h>
 
+_Thread_local atomic_int *http_cancel;
+static int interrupted(void *ctx, curl_off_t a, curl_off_t b, curl_off_t c, curl_off_t d)
+{
+    return atomic_load((atomic_int *)ctx);
+}
+
 static pthread_once_t once = PTHREAD_ONCE_INIT;
 static CURLcode curl_ready;
 static void init_curl(void) { curl_ready = curl_global_init(CURL_GLOBAL_DEFAULT); }
@@ -66,6 +72,11 @@ int http_request(const char *method, const char *url, const char *headers, const
     if (body) {
         curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body);
         curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE_LARGE, (curl_off_t)length);
+    }
+    if (http_cancel) {
+        curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+        curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, interrupted);
+        curl_easy_setopt(curl, CURLOPT_XFERINFODATA, http_cancel);
     }
     CURLcode result = curl_easy_perform(curl);
     long code = 0;

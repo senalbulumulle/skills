@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,10 +21,13 @@ class Chat(BaseHTTPRequestHandler):
     def do_POST(self):
         data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         self.server.calls.append((self.path, data))
+        if getattr(self.server, "slow", False):
+            time.sleep(1.2)
+            return
         if self.server.answer is None:
             self.send_error(503)
             return
-        body = json.dumps({"choices": [{"message": {"content": self.server.answer}}]}).encode()
+        body = json.dumps({"usage":{"total_tokens":34}, "choices": [{"message": {"content": self.server.answer}}]}).encode()
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -79,8 +83,8 @@ class Features(unittest.TestCase):
         finally:
             conn.close()
 
-    def call(self, mcp, **arguments):
-        req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": KEY, "arguments": arguments}}
+    def call(self, mcp, tool=KEY, **arguments):
+        req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": arguments}}
         mcp.stdin.write(json.dumps(req) + "\n")
         mcp.stdin.flush()
         self.assertTrue(select.select([mcp.stdout], [], [], 8)[0], "MCP timeout")
@@ -154,6 +158,87 @@ class Features(unittest.TestCase):
         self.assertTrue(self.call(mcp, prompt="hello")["isError"])
         self.assertEqual(len(self.chat.calls), 1)
 
+    def test_team_work(self):
+        self.dashboard()
+        mcp = self.process(BINARY, "mcp")
+        def team(action, **kwargs):
+            return self.call(mcp, "team_work_mode", action=action, **kwargs)
+
+        self.assertTrue(team("start", objective="private")["isError"])
+        for change in [{"team_work_max_rounds": n} for n in [0, 9, True, "3"]] + [
+                {"team_work_local_model": "x\nport=99"}, {"team_work_progress": 1}]:
+            self.request(change, 400)
+        self.request(dict(team_work_mode=True, team_work_max_rounds=2))
+        self.assertEqual(self.request()["features"]["team_work_max_rounds"], 2)
+        self.assertFalse(self.chat.calls)
+        self.assertTrue(team("start", objective=" ")["isError"])
+        self.assertTrue(team("review", session="bad", feedback="test")["isError"])
+        a = team("start", objective="private task", context="private context")["structuredContent"]
+        b = team("start", objective="other task")["structuredContent"]
+        self.assertNotEqual(a["session"], b["session"])
+        self.assertEqual(team("finish", session=b["session"])["structuredContent"]["round"], 1)
+        self.assertTrue(team("review", session=b["session"], feedback="stale")["isError"])
+        revised = team("review", session=a["session"], feedback="test failure", issues="edge")["structuredContent"]
+        self.assertEqual(revised["remaining"], 0)
+        self.assertTrue(team("review", session=revised["session"], feedback="extra")["isError"])
+        self.assertEqual(len(self.chat.calls), 3)
+        body = self.chat.calls[-1][1]
+        self.assertEqual(body["max_tokens"], 768)
+        self.assertIn("private context", str(body))
+        self.assertNotIn("other task", str(body))
+        self.assertIn("test failure", str(body))
+        self.assertEqual(team("finish", session=revised["session"])["structuredContent"]["status"], "complete")
+        c = team("start", objective="private")["structuredContent"]
+        self.assertEqual(team("cancel", session=c["session"])["structuredContent"]["status"], "cancelled")
+        for _ in range(25):
+            conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=2)
+            conn.request("GET", "/api/runtime")
+            snapshot = json.load(conn.getresponse())
+            conn.close()
+            if snapshot["team"] and snapshot["team"]["stage"] == "cancelled":
+                break
+            time.sleep(.02)
+        self.assertEqual(snapshot["team"]["stage"], "cancelled")
+        self.assertEqual(snapshot["team"]["tokens"], 34)
+        self.assertNotIn("private", str(snapshot))
+        self.assertNotIn(c["session"], str(snapshot))
+        for invalid in [" ", None, "x"*8193]:
+            self.chat.answer = invalid
+            self.assertTrue(team("start", objective="hello")["isError"])
+        self.env["HYBRID_LLMS_DEPTH"] = "1"
+        nested = self.process(BINARY, "mcp")
+        self.assertIn("Nested", self.call(nested, "team_work_mode", action="start",
+                                        objective="hello")["content"][0]["text"])
+        self.request(dict(team_work_mode=False))
+        self.assertIn("Settings", team("start", objective="hello")["content"][0]["text"])
+        self.assertFalse((self.home / "cloud-invoked").exists())
+
+    def test_cancel_inflight(self):
+        self.env.update(HYBRID_LLMS_TEAM_WORK_MODE="1")
+        self.chat.slow = True
+        mcp = self.process(BINARY, "mcp")
+        mcp.stdin.write(json.dumps(dict(jsonrpc="2.0", id=10, method="tools/call", params=dict(
+            name="team_work_mode", arguments=dict(action="start", objective="cancel me")))) + "\n")
+        mcp.stdin.flush()
+        for _ in range(100):
+            if self.chat.calls:
+                break
+            time.sleep(.01)
+        self.assertTrue(self.chat.calls)
+        mcp.stdin.write(json.dumps(dict(jsonrpc="2.0", method="notifications/cancelled",
+                                        params=dict(requestId=10))) + "\n")
+        mcp.stdin.flush()
+        self.assertTrue(select.select([mcp.stdout], [], [], 5)[0])
+        self.assertIn("cancelled", mcp.stdout.readline())
+
+    def test_team_timeout(self):
+        self.env.update(HYBRID_LLMS_TEAM_WORK_MODE="1", HYBRID_LLMS_LOCAL_TIMEOUT="1")
+        self.chat.slow = True
+        mcp = self.process(BINARY, "mcp")
+        result = self.call(mcp, "team_work_mode", action="start", objective="hello")
+        self.assertTrue(result["isError"])
+        self.assertIn("timeout", result["content"][0]["text"].lower())
+
     def test_skill_registration(self):
         codex = self.home / ".codex"
         codex.mkdir()
@@ -167,10 +252,14 @@ class Features(unittest.TestCase):
         for _ in range(2):
             subprocess.run([ROOT / "scripts/install.sh", "--no-build"], env=self.env,
                            check=True, stdout=subprocess.DEVNULL)
+        team = codex / "skills/team_work_mode"
+        self.assertTrue((team / "SKILL.md").exists())
+        self.assertIn("allow_implicit_invocation: false", (team / "agents/openai.yaml").read_text())
         self.assertEqual(skill.read_bytes(), (ROOT / "integrations/skills" / KEY / "SKILL.md").read_bytes())
         self.assertEqual((codex / "config.toml").read_text().count("[mcp_servers.hybrid]"), 1)
         subprocess.run([ROOT / "scripts/uninstall.sh"], env=self.env, check=True, stdout=subprocess.DEVNULL)
         self.assertFalse(skill.exists())
+        self.assertFalse(team.exists())
         self.assertEqual(other.read_text(), "personal skill")
 
     def test_override_and_missing_model(self):

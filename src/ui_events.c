@@ -65,6 +65,27 @@ ui_run ui_run_start(const char *strategy)
     return run;
 }
 
+void ui_team(const ui_run *run, const char *stage, const char *model, int round, int limit,
+             const long long *times, int tokens)
+{
+    if (run->fd < 0)
+        return;
+    json *event = json_new_obj(), *durations = json_new_arr();
+    json_set_str(event, "id", run->id);
+    json_set_str(event, "phase", "team");
+    json_set_str(event, "stage", stage);
+    json_set_str(event, "model", model);
+    json_set_num(event, "round", round);
+    json_set_num(event, "limit", limit);
+    json_set_num(event, "elapsed", now_ms() - run->started_ms);
+    if (tokens)
+        json_set_num(event, "tokens", tokens);
+    for (int i = 0; i < round; ++i)
+        json_push(durations, json_new_num(times[i]));
+    json_set(event, "times", durations);
+    publish(run->fd, event);
+}
+
 void ui_run_end(ui_run *run, const char *phase)
 {
     if (run->fd >= 0) {

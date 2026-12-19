@@ -231,3 +231,5 @@ dd { margin: 4px 0 0; font-size: 17px; }
   .legend { font-size: 11px; gap: 9px; }
   .chart { margin-top: 20px; }
 }
+
+#team-progress { color: #ebccff; line-height: 1.9; overflow-wrap: anywhere; }

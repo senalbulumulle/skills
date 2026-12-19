@@ -7,6 +7,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Negative disables the per-round cap and usage collection for ordinary calls. */
+_Thread_local int local_team_tokens = -1;
+
 static json *exchange(const config *c, const char *base, const char *route, const json *body, char *err,
                       size_t cap)
 {
@@ -81,6 +84,8 @@ int local_chat(const config *c, const json *messages, const char *model, sbuf *a
         if (c->local_num_ctx)
             json_set_num(opts, "num_ctx", c->local_num_ctx);
     }
+    if (local_team_tokens >= 0)
+        json_set_num(opts, ollama ? "num_predict" : "max_tokens", 768);
     if (c->local_temperature >= 0)
         json_set_num(opts, "temperature", c->local_temperature);
     json *reply = exchange(c, base, ollama ? "/api/chat" : "/v1/chat/completions", body, err, cap);
@@ -90,6 +95,12 @@ int local_chat(const config *c, const json *messages, const char *model, sbuf *a
     json_free(body);
     if (!reply)
         return -1;
+    if (local_team_tokens >= 0) {
+        double total = ollama ? json_get_num(reply, "prompt_eval_count", 0) + json_get_num(reply, "eval_count", 0)
+                              : json_get_num(json_get(reply, "usage"), "total_tokens", 0);
+        if (total > 0 && total < 10000000)
+            local_team_tokens = (int)total;
+    }
     json *choices = json_get(reply, "choices");
     json *choice = ollama ? reply : choices && choices->t == J_ARR && choices->len ? choices->items[0] : NULL;
     const char *content = json_get_str(json_get(choice, "message"), "content");

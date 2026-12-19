@@ -30,6 +30,10 @@ typedef struct {
  */
 static const setting fields[] = {
     FEATURE(suggest_advanced_prompts),
+    FEATURE(team_work_mode),
+    {"team_work_max_rounds", "3", offsetof(config, features.team_work_max_rounds), sizeof(int), INTEGER, 1, 8},
+    {"team_work_progress", "1", offsetof(config, features.team_work_progress), sizeof(int), INTEGER, 0, 1},
+    {"team_work_local_model", "", offsetof(config, features.team_work_local_model), 512, TEXT, 0, 0},
     STRING(local_api, "managed"),
     STRING(local_model, ""),
     STRING(models_dir, "~/Documents/Models"),

@@ -51,7 +51,30 @@ The [skill](integrations/skills/suggest_advanced_prompts/SKILL.md) asks for a re
 - The dashboard and MCP server must use the same configuration file. The default is `~/.config/hybrid-llms/config`. Use `HYBRID_LLMS_CONFIG` to select a different file. Run `hybrid-llms settings` to inspect the effective flags and configuration path without contacting a model.
 - Set `suggest_advanced_prompts = 1` to enable the tool or `0` to disable it. Saved changes apply on the next MCP call. The environment override `HYBRID_LLMS_SUGGEST_ADVANCED_PROMPTS` locks the switch when set. Ensure both processes inherit the same override.
 - If the command is missing, check that the installer registered the skill under `$CODEX_HOME/skills` (normally `~/.codex/skills`) and restart Codex. The installer preserves existing skill files. If generation fails, check `hybrid-llms status` and the selected model.
-- The local dashboard exposes `GET /api/features` for effective settings and `POST /api/features` for changes. Send a JSON object such as `{"suggest_advanced_prompts":true}` with `Content-Type: application/json`. The dashboard accepts only known boolean flags, validates the staged file with the CLI and replaces the file atomically.
+- The local dashboard exposes `GET /api/features` for effective settings and `POST /api/features` for changes. Send a JSON object such as `{"suggest_advanced_prompts":true}` with `Content-Type: application/json`. The dashboard accepts only known feature settings with matching types, validates the staged file with the CLI and replaces the file atomically.
+
+## Team Work Mode
+
+Run `scripts/install.sh` and restart Codex once to load the [explicit command](integrations/skills/team_work_mode/SKILL.md). Select a working local model in **LLMs**. Open [Settings → Features](http://localhost:8000/#features), enable **Team Work Mode**, choose the round limit and model, then **Save changes**. Use **Show progress** to include collaboration in Runtime Overview.
+
+```text
+$team_work_mode Investigate the performance bottleneck in my application and propose a reliable solution.
+```
+
+Send `$team_work_mode` alone to work on the last relevant user request in the current conversation. Codex asks for an objective when there is no prior request. Enabling the switch alone does not start a collaboration.
+
+The current Codex session coordinates the work. Each round sends a bounded request to the configured local backend. Codex checks the proposal against evidence, sends focused criticism and open issues when useful, and stops early when further review adds little. It owns the final answer and any authorized changes. The collaborator has no execution tools. Hybrid-LLM never starts a nested Codex process for this feature.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `team_work_mode` | 0 | Enable with 1. Checked on every tool call. |
+| `team_work_max_rounds` | 3 | One through eight local proposals per session. |
+| `team_work_local_model` | Empty | Follow the current model or specify an installed model. |
+| `team_work_progress` | 1 | Use 0 to suppress collaboration events. |
+
+Model, display preference and round budget are captured at start. Changes apply to new collaborations without restarting the MCP server. Each connection supports 32 concurrent sessions. Idle sessions expire after ten minutes and are reclaimed on the next exchange. Runtime Overview follows the latest run and shows stage, participant, round times including host review, elapsed time and reported local tokens when available. No prompts, proposals or session keys are sent to the dashboard.
+
+The `team_work_mode` MCP tool accepts `start` with `objective` and optional `context`, then `review` with the latest `session`, `feedback` and optional `issues`. Use `finish` or `cancel` with the latest session key. The key rotates after every proposal. Each exchange is limited to 8192 serialized input bytes and retains only the task and latest proposal. Each generation requests at most 768 output tokens and rejects replies over 8192 bytes. The configured local timeout applies. MCP cancellation interrupts the HTTP transfer. Managed engine startup can still take up to its load timeout.
 
 ## Research
 

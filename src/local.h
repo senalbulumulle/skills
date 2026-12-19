@@ -4,6 +4,7 @@
 #ifndef HYBRID_LOCAL_H
 #define HYBRID_LOCAL_H
 
+extern _Thread_local int local_team_tokens;
 #include <stddef.h>
 
 #include "config.h"

@@ -68,6 +68,27 @@ function showRequest(run, emptyStatus) {
   select(".metrics div:last-child dd").textContent = run?.strategy ?? "—";
 }
 
+function showTeam(team, now) {
+  const summary = select("#team-progress");
+  summary.hidden = !team;
+  if (!team) return;
+  const delta = Math.max(0, now - team.at);
+  const stage = team.stage === "review" && delta >= 600000 ? "expired" : team.stage;
+  const active = ["analysis","peer review","refinement","review"].includes(stage);
+  const participant = stage === "review" ? "Codex" : "Local";
+  const label = active ? participant + " · " + stage : stage;
+  select(".seam").textContent = label;
+  const ribbon = select(".ribbon");
+  ribbon.dataset.signal = active ? participant.toLowerCase() === "codex" ? "cloud" : "local" : "none";
+  ribbon.setAttribute("aria-label", "Team Work Mode · " + label);
+  const elapsed = active ? delta : stage === "expired" ? 600000 : 0;
+  const total = seconds(team.elapsed + elapsed) + " s";
+  const durations = team.times.map((ms,i) => seconds(ms + (i === team.round - 1 ? elapsed : 0)) + " s");
+  summary.textContent = ["Team Work Mode", "Round " + team.round + "/" + team.limit, label,
+    team.model || "Current model", "Round times " + durations.join(" / "), "Total " + total,
+    team.tokens ? team.tokens + " local tokens reported" : ""].filter(Boolean).join(" · ");
+}
+
 function showChart({now = null, samples = [], markers = []} = {}) {
   const start = now - windowMs;
   const x = at => Math.max(0, Math.min(600, (at - start) / windowMs * 600)).toFixed(2);
@@ -136,12 +157,14 @@ async function refresh() {
     if (!response.ok) throw new Error("Dashboard unavailable");
     const state = await response.json();
     showRequest(state.latest, "Awaiting request");
+    showTeam(state.team, state.now);
     showChart(state);
     showFaults(state.faults, "No HTTP faults recorded");
     status = "Connected";
   } catch {
     status = "Disconnected";
     showRequest(null, status);
+    showTeam(null);
     showChart();
     showFaults([], "Fault data unavailable");
   } finally {

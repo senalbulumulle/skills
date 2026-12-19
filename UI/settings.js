@@ -4,6 +4,7 @@ const panel = document.querySelector("#settings-panel");
 const $ = selector => panel.querySelector(selector);
 const query = $("#feature-query"), cards = $("#feature-cards"), save = $("#save-features");
 const sections = [...panel.querySelectorAll("[data-section]")];
+const defaults = {team_work_progress:true, team_work_max_rounds:3, team_work_local_model:""};
 const catalog = {
   suggest_advanced_prompts: {
     title: "Suggest Advanced Prompts",
@@ -12,6 +13,12 @@ const catalog = {
       ["Use your last request", "$suggest_advanced_prompts"],
       ["Start with a new request", "$suggest_advanced_prompts Create a settings screen."]
     ]
+  },
+  team_work_mode: {
+    title: "Team Work Mode",
+    description: "Enable Codex and your local language model to collaborate, challenge each other's reasoning, and refine solutions through multiple rounds of discussion.",
+    examples: [["Use your last request", "$team_work_mode"],
+      ["Start with a new request", "$team_work_mode Investigate a performance bottleneck."]]
   }
 };
 const details = {
@@ -32,10 +39,47 @@ function report(text, failed = false) {
   message.classList.toggle("warning", failed);
 }
 
+function value(input) {
+  if (input.type === "checkbox") return input.checked;
+  return input.name === "team_work_max_rounds" ? Number(input.value) : input.value;
+}
+
+function assign(input, v) {
+  if (input.type === "checkbox") input.checked = v;
+  else input.value = v;
+}
+
+function teamOptions() {
+  const controls = el("div", "team-options");
+  const rounds = el("select"), model = el("select"), progress = el("input");
+  progress.type = "checkbox";
+  for (let i=1; i<=8; i++) rounds.add(new Option(i, i));
+  model.add(new Option("Current model", ""));
+  const selected = state.features.team_work_local_model;
+  if (selected) model.add(new Option(selected, selected));
+  for (const [name, title, input] of [["max_rounds","Max rounds",rounds],
+      ["local_model","Local model",model], ["progress","Show progress",progress]]) {
+    const key = "team_work_" + name;
+    input.name = key;
+    assign(input, state.features[key]);
+    switches.set(key, input);
+    input.onchange = update;
+    const label = el("label","",title);
+    label.append(input);
+    if (state.locked.includes(key)) label.append(" (locked)");
+    controls.append(label);
+  }
+  api("models", null, loading.signal).then(data => {
+    for (const name of data.models) if (name !== selected) model.add(new Option(name,name));
+    if (!data.reachable) controls.append("Model inventory unavailable.");
+  }).catch(() => controls.append("Model inventory unavailable."));
+  return controls;
+}
+
 function changes() {
   const result = {};
   for (const [key, input] of switches) {
-    if (input.checked !== state.features[key]) result[key] = input.checked;
+    if (value(input) !== state.features[key]) result[key] = value(input);
   }
   return result;
 }
@@ -44,12 +88,12 @@ function update() {
   const dirty = Object.keys(changes()).length > 0;
   for (const [key, input] of switches) {
     input.disabled = saving || state.locked.includes(key);
-    input.previousElementSibling.textContent = input.checked ? "Enabled" : "Disabled";
+    if (catalog[key]) input.previousElementSibling.textContent = input.checked ? "Enabled" : "Disabled";
   }
   for (const control of panel.querySelectorAll(".exit, #to-overview, #to-models, #cancel-features")) {
     control.disabled = saving;
   }
-  $("#restore-features").disabled = saving || ![...switches.values()].some(input => !input.disabled && input.checked);
+  $("#restore-features").disabled = saving || ![...switches].some(([key,input]) => !input.disabled && value(input) !== (defaults[key] ?? false));
   save.disabled = saving || !dirty;
   report(saving ? "Saving…" : dirty ? "Unsaved changes" : "");
 }
@@ -87,6 +131,7 @@ function featureCard(key, feature) {
   const examples = el("div", "examples");
   for (const [label, command] of feature.examples) examples.append(commandExample(label, command));
   card.append(header, el("p", "", feature.description), examples);
+  if (key === "team_work_mode") examples.before(teamOptions());
   card.dataset.search = [feature.title, feature.description, ...feature.examples.flat()].join(" ").toLowerCase();
   if (state.locked.includes(key)) {
     card.append(el("p", "warning", "Controlled by HYBRID_LLMS_" + key.toUpperCase() + "."));
@@ -164,7 +209,7 @@ save.onclick = async () => {
   try {
     const data = await api("features", pending, AbortSignal.timeout(20000));
     state.features = data.features;
-    for (const [key, input] of switches) input.checked = state.features[key];
+    for (const [key, input] of switches) assign(input, state.features[key]);
     saving = false;
     update();
     report("Changes saved.");
@@ -175,7 +220,7 @@ save.onclick = async () => {
   }
 };
 $("#restore-features").onclick = () => {
-  for (const input of switches.values()) if (!input.disabled) input.checked = false;
+  for (const [key,input] of switches) if (!input.disabled) assign(input, defaults[key] ?? false);
   query.value = "";
   filter();
   update();

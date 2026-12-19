@@ -22,7 +22,7 @@ LDLIBS += -ldl
 endif
 
 SRCS := src/util.c src/json.c src/config.c src/http.c src/proc.c src/engine.c src/local.c \
-        src/cloud.c src/research.c src/hybrid.c src/mcp.c src/server.c src/ui_events.c
+        src/cloud.c src/team.c src/research.c src/hybrid.c src/mcp.c src/server.c src/ui_events.c
 OBJS := $(SRCS:src/%.c=build/%.o)
 BIN  := build/hybrid-llms
 

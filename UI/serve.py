@@ -45,6 +45,7 @@ for font in (ROOT / "fonts").glob("*.woff2"):
 class Telemetry:
     def __init__(self):
         self.latest = None
+        self.team = None
         self.samples = deque(maxlen=4096)
         self.faults = deque(maxlen=1024)
         self.lock = Lock()
@@ -55,6 +56,13 @@ class Telemetry:
         phase = event.get("phase")
         now = int(time.time() * 1000)
         with self.lock:
+            if phase == "team" and event.get("id") and event.get("stage") in (
+                    "analysis", "peer review", "refinement", "review", "expired", "failed", "complete", "cancelled"):
+                if self.latest and self.latest["id"] == event["id"]:
+                    self.team = {k: event.get(k) for k in ("stage", "model", "round", "limit", "times", "tokens", "elapsed")}
+                    self.team["at"] = now
+                    self.latest["phase"] = event["stage"]
+                return
             if phase == "fault":
                 if isinstance(event.get("status"), int) and isinstance(event.get("type"), str):
                     self.faults.append(dict(at=now, code=event["status"], name=event["type"][:64]))
@@ -63,6 +71,7 @@ class Telemetry:
             if not isinstance(run_id, str) or not isinstance(event.get("strategy"), str):
                 return
             if phase == "start":
+                self.team = None
                 self.latest = dict(id=run_id, strategy=event["strategy"], phase=phase, stages={})
                 return
             current = self.latest if self.latest and self.latest["id"] == run_id else None
@@ -90,7 +99,7 @@ class Telemetry:
         cutoff = now - 15 * 60 * 1000
         with self.lock:
             return json.dumps(dict(
-                now=now, latest=self.latest, faults=list(self.faults)[-2:][::-1],
+                now=now, latest=self.latest, team=self.team, faults=list(self.faults)[-2:][::-1],
                 markers=[f["at"] for f in self.faults if f["at"] >= cutoff],
                 samples=[s for s in self.samples if s["at"] >= cutoff],
             ), separators=(",", ":")).encode()
@@ -201,11 +210,17 @@ def feature_settings(changes=None):
     flags = state["features"]
     locked = [key for key in flags if os.environ.get("HYBRID_LLMS_" + key.upper())]
     if changes is not None:
-        if not changes or changes.keys() - flags.keys() or any(type(v) is not bool for v in changes.values()):
-            raise ModelError(400, "Expected known feature names with boolean values.")
+        if not changes or changes.keys() - flags.keys() or any(type(v) is not type(flags[k]) for k,v in changes.items()):
+            raise ModelError(400, "Invalid feature name or value type.")
+        if not 1 <= changes.get("team_work_max_rounds", 3) <= 8:
+            raise ModelError(400, "Choose one to eight rounds.")
+        model = changes.get("team_work_local_model", "")
+        if model and (len(model.encode()) >= 512 or any(c in model for c in "\0\r\n")
+                      or model not in {m["name"] for m in runtime_status()[1]["local"].get("models", [])}):
+            raise ModelError(400, "Select an available local model.")
         if changes.keys() & set(locked):
             raise ModelError(409, "An environment variable controls this feature.")
-        with stage_settings(state, {k: str(int(v)) for k, v in changes.items()}) as temp:
+        with stage_settings(state, {k: v if isinstance(v, str) else str(int(v)) for k, v in changes.items()}) as temp:
             # Validate the staged file with the runtime parser before committing it.
             check = subprocess.run([binary, "--config", temp, "settings"], capture_output=True,
                                    check=True, timeout=10)

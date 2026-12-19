@@ -92,7 +92,7 @@ def codex_add(path, binary):
         "[mcp_servers.hybrid]\n"
         f"command = {toml_str(binary)}\n"
         'args = ["mcp"]\n'
-        'env_vars = ["HYBRID_LLMS_DEPTH", "HYBRID_LLMS_CONFIG", "HYBRID_LLMS_SUGGEST_ADVANCED_PROMPTS"]\n'
+        'env_vars = ["HYBRID_LLMS_DEPTH", "HYBRID_LLMS_CONFIG", "HYBRID_LLMS_SUGGEST_ADVANCED_PROMPTS", "HYBRID_LLMS_TEAM_WORK_MODE", "HYBRID_LLMS_TEAM_WORK_MAX_ROUNDS", "HYBRID_LLMS_TEAM_WORK_LOCAL_MODEL", "HYBRID_LLMS_TEAM_WORK_PROGRESS"]\n'
         "startup_timeout_sec = 30\n"
         "tool_timeout_sec = 1800\n"
     )

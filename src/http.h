@@ -6,6 +6,8 @@
 #define HYBRID_HTTP_H
 
 #include <stddef.h>
+#include <stdatomic.h>
+extern _Thread_local atomic_int *http_cancel;
 
 #include "util.h"
 
