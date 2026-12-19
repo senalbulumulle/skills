@@ -109,7 +109,13 @@
 #feature-cards .feature-card[hidden] { display:none; }
 #feature-cards header { gap:12px; }
 #feature-cards .emblem { width:clamp(36px,3.6vw,60px); }
-#feature-cards article:nth-child(2) ellipse { stroke:#9adfcf; }
+#feature-cards article:has([name=team_work_mode]) ellipse { stroke:#9adfcf; }
+#feature-cards article:has([name=team_work_mode_cloud]) ellipse { stroke:var(--codex); }
+#features { container-type:inline-size; }
+@container (min-width:1056px) and (max-width:1591px) {
+  #feature-cards article:has([name=suggest_advanced_prompts]) { grid-column:1/-1; }
+  #feature-cards article:has([name=suggest_advanced_prompts]) .examples { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
 #feature-cards h4 { font-size:clamp(27px,2.25vw,40px); }
 #feature-cards .feature-toggle { font-size:13px; gap:10px; }
 #feature-cards .examples { margin-top:auto; padding-top:18px; grid-template-columns:1fr; gap:14px; }

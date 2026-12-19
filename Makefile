@@ -7,7 +7,7 @@ BINDIR  ?= $(PREFIX)/bin
 # Keep the dashboard relocatable alongside the executables.
 UI_ROOT := $(BINDIR)/../share/hybrid-llms
 UIDIR   := $(UI_ROOT)/UI
-UI_FILES := serve.py hub.py downloads.py hardware.py library.py index.html runtime.js panel.js settings.js settings.css models.js models.css style.css handoff.webp \
+UI_FILES := serve.py cloud_agents.py cloud_plan.py cloud_team.py cloud_workspace.py cloud.js cloud.css hub.py downloads.py hardware.py library.py index.html runtime.js panel.js settings.js settings.css models.js models.css style.css handoff.webp \
             fonts/instrument-serif.woff2 fonts/instrument-serif-italic.woff2 fonts/space-mono.woff2 \
             fonts/Instrument-Serif-OFL.txt fonts/Space-Mono-OFL.txt
 CFLAGS  ?= -O2
@@ -70,6 +70,7 @@ test: $(BIN) $(TUI) build/test_units
 	sh tests/test_mcp.sh ./$(BIN)
 	python3 tests/test_models.py
 	python3 tests/test_features.py
+	python3 tests/test_cloud.py
 	python3 tests/test_server.py ./$(BIN)
 	python3 tests/test_tui.py ./$(TUI)
 

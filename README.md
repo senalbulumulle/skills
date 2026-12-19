@@ -53,6 +53,10 @@ The [skill](integrations/skills/suggest_advanced_prompts/SKILL.md) asks for a re
 - If the command is missing, check that the installer registered the skill under `$CODEX_HOME/skills` (normally `~/.codex/skills`) and restart Codex. The installer preserves existing skill files. If generation fails, check `hybrid-llms status` and the selected model.
 - The local dashboard exposes `GET /api/features` for effective settings and `POST /api/features` for changes. Send a JSON object such as `{"suggest_advanced_prompts":true}` with `Content-Type: application/json`. The dashboard accepts only known feature settings with matching types, validates the staged file with the CLI and replaces the file atomically.
 
+## Team Work Mode (Cloud)
+
+Sign in with `codex login` and `claude auth login`, run `make ui`, then open **Settings → Features → Team Work Mode (Cloud)**. Enable the team and save changes. Keep the dashboard running. After installation and a Codex restart, use `$team_work_mode_cloud` alone for your last request or append a task. The feature starts disabled. **Claude Code runs with full permissions** and can execute commands or change files without individual prompts. Codex remains read-only. Prompts, recent conversation and selected file text may go to both cloud providers and increase costs. See the [cloud collaboration guide](docs/cloud-team.md) for controls, budget limits, isolation, recovery and tests.
+
 ## Team Work Mode
 
 Run `scripts/install.sh` and restart Codex once to load the [explicit command](integrations/skills/team_work_mode/SKILL.md). Select a working local model in **LLMs**. Open [Settings → Features](http://localhost:8000/#features), enable **Team Work Mode**, choose the round limit and model, then **Save changes**. Use **Show progress** to include collaboration in Runtime Overview.

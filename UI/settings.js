@@ -19,6 +19,12 @@ const catalog = {
     description: "Enable Codex and your local language model to collaborate, challenge each other's reasoning, and refine solutions through multiple rounds of discussion.",
     examples: [["Use your last request", "$team_work_mode"],
       ["Start with a new request", "$team_work_mode Investigate a performance bottleneck."]]
+  },
+  team_work_mode_cloud: {
+    title: "Team Work Mode (Cloud)",
+    description: "Use Codex and Claude together from Codex or dashboard chat. Both providers receive shared prompts and files. Usage costs may increase.",
+    warning: "Claude Code has full permissions to run commands and edit files without individual prompts.",
+    examples: [["Use your last request or add a task after the command", "$team_work_mode_cloud"]]
   }
 };
 const details = {
@@ -123,6 +129,7 @@ function featureCard(key, feature) {
   input.type = "checkbox";
   input.setAttribute("role", "switch");
   input.setAttribute("aria-label", feature.title);
+  input.name = key;
   input.checked = state.features[key];
   input.onchange = update;
   switches.set(key, input);
@@ -132,6 +139,7 @@ function featureCard(key, feature) {
   for (const [label, command] of feature.examples) examples.append(commandExample(label, command));
   card.append(header, el("p", "", feature.description), examples);
   if (key === "team_work_mode") examples.before(teamOptions());
+  if (feature.warning) examples.before(el("p", "warning", feature.warning));
   card.dataset.search = [feature.title, feature.description, ...feature.examples.flat()].join(" ").toLowerCase();
   if (state.locked.includes(key)) {
     card.append(el("p", "warning", "Controlled by HYBRID_LLMS_" + key.toUpperCase() + "."));
@@ -184,7 +192,11 @@ async function load() {
   const request = new AbortController();
   loading = request;
   try {
-    const data = await api("features", null, request.signal);
+    const [data, team] = await Promise.all([
+      api("features", null, request.signal),
+      api("team", null, request.signal).catch(() => null)
+    ]);
+    if (team) data.features.team_work_mode_cloud = team.settings.enabled;
     if (request.signal.aborted) return;
     state = data;
     $("#config-location").textContent = state.config_file || "~/.config/hybrid-llms/config";
@@ -195,6 +207,10 @@ async function load() {
     update();
     filter();
     show($("[aria-pressed=true]").dataset.section);
+    if (!team) {
+      report("Cloud team settings unavailable. Check the dashboard configuration.", true);
+      $("#retry-features").hidden = false;
+    }
   } catch (error) {
     if (request.signal.aborted) return;
     report(error.message, true);
@@ -203,12 +219,20 @@ async function load() {
 }
 
 save.onclick = async () => {
-  const pending = changes();
+  const {team_work_mode_cloud, ...pending} = changes();
+  let cloudSaved = false;
   saving = true;
   update();
   try {
-    const data = await api("features", pending, AbortSignal.timeout(20000));
-    state.features = data.features;
+    if (team_work_mode_cloud !== undefined) {
+      const team = await api("team/settings", {enabled:team_work_mode_cloud}, AbortSignal.timeout(20000));
+      state.features.team_work_mode_cloud = team.settings.enabled;
+      cloudSaved = true;
+    }
+    if (Object.keys(pending).length) {
+      const data = await api("features", pending, AbortSignal.timeout(20000));
+      Object.assign(state.features, data.features);
+    }
     for (const [key, input] of switches) assign(input, state.features[key]);
     saving = false;
     update();
@@ -216,7 +240,7 @@ save.onclick = async () => {
   } catch (error) {
     saving = false;
     update();
-    report(error.message, true);
+    report((cloudSaved ? "Cloud switch saved. " : "") + error.message, true);
   }
 };
 $("#restore-features").onclick = () => {
@@ -241,6 +265,7 @@ panel.addEventListener("browse", () => {
   load();
 });
 panel.addEventListener("close", () => {
+  if (panel.open) return;
   loading?.abort();
   if (location.hash === "#features") history.replaceState(null, "", location.pathname + location.search);
 });

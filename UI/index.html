@@ -10,6 +10,8 @@
   <link rel="stylesheet" href="settings.css">
   <script type="module" src="models.js"></script>
   <script type="module" src="settings.js"></script>
+  <link rel="stylesheet" href="cloud.css">
+  <script type="module" src="cloud.js"></script>
   <script src="runtime.js" defer></script>
 </head>
 <body>
@@ -26,6 +28,35 @@
     </header>
     <main>
       <h1>Runtime <i>overview</i></h1>
+      <section class="glass" id="team-chat" hidden aria-label="Cloud team chat">
+        <header><h2>Team Work Mode <i>(Cloud)</i></h2><strong id="team-status"></strong></header>
+        <div id="team-run" hidden>
+          <details id="team-history"><summary>Conversation history</summary><div></div></details>
+          <p id="objective"></p>
+          <div class="agents"></div>
+          <progress aria-label="Task progress"></progress>
+          <div id="progress-info"></div>
+          <details id="activity" open><summary>Collaboration activity</summary><div></div></details>
+          <details id="technical"><summary>Technical details &amp; shared references</summary><div></div></details>
+          <div id="team-warnings" role="status"></div>
+          <article id="team-answer"></article>
+          <div id="run-controls">
+            <button data-action="approve">Approve run with full Claude permissions</button>
+            <button data-action="pause">Pause</button><button data-action="resume">Resume</button>
+            <button data-action="stop">Stop</button>
+          </div>
+        </div>
+        <form id="team-form">
+          <div id="overrides"></div>
+          <textarea required maxlength="8000" rows="3" aria-label="Team message" placeholder="$team_work_mode_cloud followed by your task…"></textarea>
+          <div class="send-row">
+            <label>Share text file <input type="file" id="reference"></label>
+            <label><input type="checkbox" id="fresh"> New conversation</label>
+            <button type="submit">Send</button>
+          </div>
+        </form>
+        <p id="chat-feedback" role="status"></p>
+      </section>
       <noscript>Enable JavaScript to view live telemetry.</noscript>
       <section class="handoff glass" aria-labelledby="handoff-title">
         <div class="route">
@@ -123,7 +154,7 @@
       </section>
       <section id="features" aria-labelledby="feature-heading">
         <h3 id="feature-heading">Features</h3>
-        <p>Choose which optional tools are available in Codex.</p>
+        <p>Choose which optional tools are available in Codex and the dashboard.</p>
         <div id="feature-cards"></div>
         <p id="no-features" class="empty" role="status" hidden>No matching features. Try another name or command.</p>
       </section>

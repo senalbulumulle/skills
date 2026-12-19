@@ -91,6 +91,34 @@ class Features(unittest.TestCase):
         reply = json.loads(mcp.stdout.readline())
         return reply.get("result", reply.get("error"))
 
+    def test_cloud_command(self):
+        tool = "team_work_mode_cloud"
+        mcp = self.process(BINARY, "mcp")
+        def start():
+            return self.call(mcp, tool, action="start", prompt="Review this task")
+        self.assertIn("hybrid-ui", start()["content"][0]["text"])
+        ui = self.dashboard()
+        self.assertIn("Settings", start()["content"][0]["text"])
+        ui.terminate()
+        ui.wait(timeout=3)
+        cloud = Path(self.env["XDG_CONFIG_HOME"], "hybrid-llms", "config.cloud.json")
+        cloud.parent.mkdir(parents=True, exist_ok=True)
+        cloud.write_text(json.dumps({"settings":{"enabled":True}}))
+        self.dashboard()
+        pending = start()["structuredContent"]
+        self.assertEqual(pending["state"], "approval")
+        self.assertEqual(pending["dashboard"], f"http://localhost:{self.port}/")
+        self.assertNotIn("prompt", pending)
+        self.assertTrue(start()["isError"])
+        self.assertEqual(self.call(mcp, tool, action="approve", id=pending["id"])["code"], -32602)
+        self.assertTrue(self.call(mcp, tool, action="cancel", id="wrong")["isError"])
+        for action in ("cancel", "wait"):
+            result = self.call(mcp, tool, action=action, id=pending["id"])
+            self.assertEqual(result["structuredContent"]["state"], "cancelled")
+        self.env["HYBRID_LLMS_DEPTH"] = "1"
+        mcp = self.process(BINARY, "mcp")
+        self.assertIn("Nested", start()["content"][0]["text"])
+
     def test_live_feature(self):
         dashboard = self.dashboard()
         mcp = self.process(BINARY, "mcp")
@@ -253,6 +281,9 @@ class Features(unittest.TestCase):
             subprocess.run([ROOT / "scripts/install.sh", "--no-build"], env=self.env,
                            check=True, stdout=subprocess.DEVNULL)
         team = codex / "skills/team_work_mode"
+        cloud_team = codex / "skills/team_work_mode_cloud"
+        self.assertIn("name: team_work_mode_cloud", (cloud_team / "SKILL.md").read_text())
+        self.assertIn("allow_implicit_invocation: false", (cloud_team / "agents/openai.yaml").read_text())
         self.assertTrue((team / "SKILL.md").exists())
         self.assertIn("allow_implicit_invocation: false", (team / "agents/openai.yaml").read_text())
         self.assertEqual(skill.read_bytes(), (ROOT / "integrations/skills" / KEY / "SKILL.md").read_bytes())
@@ -260,6 +291,7 @@ class Features(unittest.TestCase):
         subprocess.run([ROOT / "scripts/uninstall.sh"], env=self.env, check=True, stdout=subprocess.DEVNULL)
         self.assertFalse(skill.exists())
         self.assertFalse(team.exists())
+        self.assertFalse(cloud_team.exists())
         self.assertEqual(other.read_text(), "personal skill")
 
     def test_override_and_missing_model(self):

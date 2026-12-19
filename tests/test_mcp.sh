@@ -28,6 +28,7 @@ expect() {
 }
 expect '"id":1,"result":{"protocolVersion":"2025-06-18"'
 expect '"name":"hybrid"'
+expect '"name":"team_work_mode_cloud"'
 expect '"name":"local_generate"'
 expect '"name":"suggest_advanced_prompts"'
 expect '"name":"cloud_ask"'

@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import shutil
 import socket
+import socketserver
 import subprocess
 import tempfile
 from threading import Lock, Thread
@@ -19,6 +20,7 @@ from urllib.parse import parse_qs, urlsplit
 import sys
 
 sys.dont_write_bytecode = True
+import cloud_team
 import hardware
 import hub
 import library
@@ -29,6 +31,8 @@ ROOT = Path(__file__).resolve().parent
 ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
+    "/cloud.js": ("cloud.js", "text/javascript"),
+    "/cloud.css": ("cloud.css", "text/css"),
     "/panel.js": ("panel.js", "text/javascript"),
     "/settings.js": ("settings.js", "text/javascript"),
     "/settings.css": ("settings.css", "text/css"),
@@ -129,7 +133,7 @@ def listen_for_events(telemetry):
                         return
 
             Thread(target=collect, daemon=True).start()
-            yield
+            yield directory
         finally:
             path.unlink(missing_ok=True)
 
@@ -279,9 +283,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(403)
             return
         try:
+            if url.path.startswith("/api/team") and self.server.team is None:
+                raise ModelError(503, "Check the cloud settings file format and permissions, then restart the dashboard.")
             if write:
                 size = int(self.headers.get("Content-Length", "0"))
-                if self.headers.get_content_type() != "application/json" or not 0 < size <= 4096:
+                limit = 100000 if url.path == "/api/team" else 4096
+                if self.headers.get_content_type() != "application/json" or not 0 < size <= limit:
                     raise ModelError(400, "Expected a small JSON request.")
                 try:
                     payload = json.loads(self.rfile.read(size))
@@ -296,7 +303,9 @@ class Handler(BaseHTTPRequestHandler):
                 file, mime = ASSETS[url.path]
                 return self.respond(200, (ROOT / file).read_bytes(), mime)
             elif url.path == "/api/downloads/events":
-                return self.stream()
+                return self.stream(self.server.downloads)
+            elif url.path == "/api/team/events":
+                return self.stream(self.server.team)
             else:
                 query = {k: v[0] for k, v in parse_qs(url.query, max_num_fields=16).items()}
                 result = self.read_api(url.path, query)
@@ -311,6 +320,10 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(503, b'{"error":"Could not read model data. Check the runtime or connection and retry."}')
 
     def read_api(self, path, query):
+        if path == "/api/team":
+            return self.server.team.snapshot()
+        if path == "/api/team/providers":
+            return self.server.team.connections()
         if path == "/api/features":
             return feature_settings()
         if path == "/api/models":
@@ -327,6 +340,10 @@ class Handler(BaseHTTPRequestHandler):
         raise ModelError(404, "Unknown endpoint.")
 
     def update(self, path, payload):
+        if path == "/api/team/settings":
+            return self.server.team.configure(payload)
+        if path == "/api/team":
+            return self.server.team.control(payload)
         if path == "/api/features":
             if not model_lock.acquire(blocking=False):
                 raise ModelError(409, "Another settings update is in progress. Try again.")
@@ -359,14 +376,14 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             model_lock.release()
 
-    def stream(self):
+    def stream(self, source):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         version = None
         while True:
-            state = self.server.downloads.snapshot(version)
+            state = source.snapshot(version)
             version = state["version"]
             self.wfile.write(b"data: " + json.dumps(state).encode() + b"\n\n")
             self.wfile.flush()
@@ -385,14 +402,64 @@ class Handler(BaseHTTPRequestHandler):
             super().log_request(code, size)
 
 
-def serve(port, telemetry):
-    with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server, listen_for_events(telemetry):
-        server.telemetry = telemetry
-        server.downloads = Downloads()
-        print(f"Hybrid-LLM dashboard at http://localhost:{server.server_port}/", flush=True)
+class CloudCommand(socketserver.StreamRequestHandler):
+    def handle(self):
+        self.connection.settimeout(10)
         try:
-            server.serve_forever()
+            raw = self.rfile.readline(65537)
+            if len(raw) > 65536 or not raw.endswith(b"\n"):
+                raise ValueError()
+            result = self.server.team.codex(json.loads(raw))
+            result["dashboard"] = f"http://localhost:{self.server.port}/"
+        except ModelError as error:
+            result = {"error": str(error)}
+        except (ValueError, TypeError, AttributeError, KeyError):
+            result = {"error": "Invalid cloud team command."}
+        except OSError:
+            result = {"error": "Check the dashboard and cloud settings file."}
+        self.wfile.write(json.dumps(result, ensure_ascii=False).encode() + b"\n")
+
+
+@contextmanager
+def cloud_commands(directory, server):
+    # The telemetry lock protects this socket's entire lifetime.
+    if not directory or not server.team:
+        yield
+        return
+    path = directory / "team.sock"
+    if path.is_socket():
+        path.unlink()
+    with socketserver.ThreadingUnixStreamServer(str(path), CloudCommand) as commands:
+        commands.daemon_threads = True
+        commands.team = server.team
+        commands.port = server.server_port
+        path.chmod(0o600)
+        Thread(target=commands.serve_forever, daemon=True).start()
+        try:
+            yield
         finally:
+            commands.shutdown()
+            path.unlink(missing_ok=True)
+
+
+def serve(port, telemetry):
+    with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server, listen_for_events(telemetry) as directory:
+        server.telemetry = telemetry
+        try:
+            server.team = cloud_team.Team()
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, ModelError):
+            server.team = None
+            print("Cloud team state is unreadable. Check the cloud configuration file.", file=sys.stderr)
+        server.downloads = Downloads()
+        try:
+            with cloud_commands(directory, server):
+                print(f"Hybrid-LLM dashboard at http://localhost:{server.server_port}/", flush=True)
+                server.serve_forever()
+        finally:
+            if server.team:
+                with server.team.changed:
+                    server.team.cancel.set()
+                    server.team.changed.notify_all()
             server.downloads.shutdown()
 
 

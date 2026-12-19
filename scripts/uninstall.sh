@@ -22,7 +22,7 @@ BIN="$PREFIX/bin/hybrid-llms"
 
 CODEX_DIR="${CODEX_HOME:-$HOME/.codex}"
 [ -f "$CODEX_DIR/config.toml" ] && "$PY" "$HELPER" codex-remove "$CODEX_DIR/config.toml"
-for name in hybrid suggest_advanced_prompts team_work_mode; do
+for name in hybrid suggest_advanced_prompts team_work_mode team_work_mode_cloud; do
   skill="$CODEX_DIR/skills/$name"
   if [ -f "$skill/.installed-by-hybrid-llms" ]; then
     if cmp -s "$ROOT/integrations/skills/$name/SKILL.md" "$skill/SKILL.md"; then

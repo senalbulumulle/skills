@@ -4,6 +4,10 @@
 #include "local.h"
 #include "ui_events.h"
 
+#include <fcntl.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <sys/un.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -171,5 +175,55 @@ json *team_exchange(const config *c, const json *args, char *err, size_t cap)
     }
     pthread_mutex_unlock(&lock);
     sb_free(&answer);
+    return out;
+}
+
+/* The dashboard owns approvals, accounting and the single cloud run. Connect
+ * through its private socket so custom dashboard ports work without discovery. */
+json *cloud_team_exchange(const config *c, const json *args, char *err, size_t cap)
+{
+    if (cloud_depth() || !c->max_depth)
+        return failure(err, cap, "Nested cloud collaboration is disabled.");
+    int start = !strcmp(json_get_str(args, "action"), "start");
+    if (args->len != 2 || blank(json_get_str(args, start ? "prompt" : "id")))
+        return failure(err, cap, "Start with a prompt, or wait or cancel with the run id.");
+
+    struct sockaddr_un addr = {.sun_family = AF_UNIX};
+    const char *home = getenv("HOME");
+    if (!home || snprintf(addr.sun_path, sizeof addr.sun_path, "%s/.cache/hybrid-llms/team.sock", home)
+                     >= (int)sizeof addr.sun_path)
+        return failure(err, cap, "Cloud dashboard socket path unavailable.");
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    struct timeval timeout = {.tv_sec = 25};
+    if (fd < 0 || fcntl(fd, F_SETFD, FD_CLOEXEC) ||
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof timeout) ||
+        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof timeout) ||
+        connect(fd, (struct sockaddr *)&addr, sizeof addr)) {
+        if (fd >= 0)
+            close(fd);
+        return failure(err, cap, "Start the updated hybrid-ui dashboard before using $team_work_mode_cloud.");
+    }
+    sbuf request = {0}, response = {0};
+    json_dump_into(&request, args);
+    sb_putc(&request, '\n');
+    if (request.len <= 65536 && !write_all(fd, request.s, request.len)) {
+        char block[4096];
+        ssize_t n;
+        while (response.len < 4 * 1024 * 1024 && (n = read(fd, block, sizeof block)) > 0) {
+            sb_append(&response, block, (size_t)n);
+            if (block[n - 1] == '\n')
+                break;
+        }
+    }
+    close(fd);
+    sb_free(&request);
+    json *out = response.len ? json_parse(response.s, response.len, NULL, 0) : NULL;
+    sb_free(&response);
+    if (!json_get_str(out, "state")) {
+        const char *error = json_get_str(out, "error");
+        failure(err, cap, error ? error : "Cloud dashboard did not respond. Check the current run before retrying.");
+        json_free(out);
+        return NULL;
+    }
     return out;
 }
