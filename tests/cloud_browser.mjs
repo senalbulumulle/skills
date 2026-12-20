@@ -10,9 +10,13 @@ const root = mkdtempSync(join(tmpdir(),"hybrid-browser-"));
 writeFileSync(join(root,"config"),"");
 // Leave the installed dashboard's single telemetry socket alone.
 const ui = spawn("python3", ["-B","-c",`
-import contextlib, sys
+import contextlib, os, sys
 sys.path.insert(0, "UI")
 import serve
+if os.getenv("CLOUD_LIVE") != "1" and os.getenv("CLOUD_SWITCH") != "1":
+    sys.path.insert(0, "tests")
+    from test_cloud import Providers
+    serve.cloud_team.cloud_agents.status = Providers().status
 serve.listen_for_events = lambda telemetry: contextlib.nullcontext()
 serve.serve(0, serve.Telemetry())
 `], {
@@ -49,7 +53,7 @@ try {
   await call("Page.navigate",{url:dashboard});
   async function evaluate(expr) {
     const expression = "window.q=s=>document.querySelector(s);"+expr;
-    const response=await call("Runtime.evaluate",{expression,returnByValue:true});
+    const response=await call("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
     if (response.exceptionDetails) throw Error(response.exceptionDetails.exception.description);
     return response.result.value;
   }
@@ -72,27 +76,20 @@ try {
   `);
   await evaluate('q("[name=team_work_mode_cloud]").click();q("#cancel-features").click();q("[aria-controls=settings-panel]").click()');
   await until('q("[name=team_work_mode_cloud]")?.checked===false');
-  if (process.env.CLOUD_LIVE==="1" || process.env.CLOUD_SWITCH==="1") {
-    await evaluate('q("[name=team_work_mode_cloud]").click();q("#save-features").click()');
-    await until('!q("#team-chat").hidden && q("#save-features").disabled && !q("[name=team_work_mode]").checked');
-    await evaluate('q("#settings-panel").close();q("[aria-controls=settings-panel]").click()');
-    await until('q("[name=team_work_mode_cloud]")?.checked===true');
-    if (process.env.CLOUD_LIVE!=="1") {
-      await evaluate('q("[name=team_work_mode_cloud]").click();q("#save-features").click()');
-      await until('q("#team-chat").hidden && !q("#cancel-features").disabled');
-    }
-  }
-  console.log("Cloud feature card checks passed");
+  await evaluate('q("[name=team_work_mode_cloud]").click();q("#save-features").click()');
+  await until('!q("#team-chat").hidden && q("#save-features").disabled && !q("[name=team_work_mode]").checked');
+  await until('!q("#team-chat :is(form,textarea,input,select)") && q("#team-status").textContent==="Ready"');
+  await evaluate('q("#settings-panel").close();q("[aria-controls=settings-panel]").click()');
+  await until('q("[name=team_work_mode_cloud]")?.checked===true');
+  await evaluate('q("#settings-panel").close()');
+  await evaluate(`
+    import("./panel.js").then(({api}) => api("team", {
+      action:"start", references:"add.py\\ndef add(a,b): return a-b",
+      prompt:"Fix the attached Python add function to add two numbers. Return the corrected file as a replacement and include the corrected function in the final answer."
+    }))
+  `);
+  await until('q("#team-status").textContent==="approval" && !q("[data-action=approve]").hidden && !q("[data-action=stop]").hidden');
   if (process.env.CLOUD_LIVE==="1") {
-    await evaluate(`
-      q("#settings-panel").close();
-      const upload = new DataTransfer();
-      upload.items.add(new File(["def add(a,b): return a-b"], "add.py", {type:"text/plain"}));
-      q("#reference").files = upload.files;
-      q("#team-form textarea").value="Fix the attached Python add function to add two numbers. Return the corrected file as a replacement and include the corrected function in the final answer.";
-      q("#team-form").requestSubmit();
-    `);
-    await until('q("#team-status").textContent==="approval"');
     await evaluate('q("[data-action=approve]").click()');
     await until('["complete","failed"].includes(q("#team-status").textContent)',240);
     console.log(await evaluate('q("#team-warnings").textContent+" "+q("#progress-info").textContent+" "+q("#team-answer").textContent'));
@@ -100,11 +97,15 @@ try {
     await call("Page.reload");
     await sleep(1000);
     await until('document.querySelector("#team-answer")?.textContent.includes("def add")');
+  } else {
+    await evaluate('q("[data-action=stop]").click()');
+    await until('q("#team-status").textContent==="cancelled"');
   }
-  if (process.env.CLOUD_LIVE==="1") {
-    await evaluate('q("#team-form textarea").value="/team off";q("#team-form").requestSubmit()');
-    await until('q("#team-chat").hidden');
-  }
+  await evaluate('q("[aria-controls=settings-panel]").click()');
+  await until('q("[name=team_work_mode_cloud]")?.checked===true && !q("#cancel-features").disabled');
+  await evaluate('q("[name=team_work_mode_cloud]").click();q("#save-features").click()');
+  await until('q("#team-chat").hidden && !q("#cancel-features").disabled');
+  console.log("Cloud feature card and run controls passed");
   ws.close();
 } finally {
   const exits = [ui, browser].map(child => {

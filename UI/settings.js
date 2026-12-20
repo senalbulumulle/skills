@@ -22,7 +22,7 @@ const catalog = {
   },
   team_work_mode_cloud: {
     title: "Team Work Mode (Cloud)",
-    description: "Use Codex and Claude together from Codex or dashboard chat. Both providers receive shared prompts and files. Usage costs may increase.",
+    description: "Start a task in Codex and monitor both agents in the dashboard. Both providers receive shared prompts and files. Usage costs may increase.",
     warning: "Claude Code has full permissions to run commands and edit files without individual prompts.",
     examples: [["Use your last request or add a task after the command", "$team_work_mode_cloud"]]
   }
