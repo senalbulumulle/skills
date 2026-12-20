@@ -64,7 +64,13 @@ if have codex || [ -d "${CODEX_HOME:-$HOME/.codex}" ]; then
   CODEX_DIR="${CODEX_HOME:-$HOME/.codex}"
   for name in hybrid suggest_advanced_prompts team_work_mode team_work_mode_cloud; do
     skill="$CODEX_DIR/skills/$name"
-    if [ ! -e "$skill/SKILL.md" ]; then
+    # Upgrade the original cloud command only when our installed copy is unmodified.
+    if [ ! -e "$skill/SKILL.md" ] || {
+      [ "$name" = team_work_mode_cloud ] && [ -f "$skill/.installed-by-hybrid-llms" ] &&
+      "$PY" -c 'import hashlib, sys
+digest = hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest()
+sys.exit(digest != "990d95d8255a37a011d90b13a7e66fa368e265f2593966b1afc004fc9ab38e45")' "$skill/SKILL.md"
+    }; then
       mkdir -p "$skill"
       install -m 0644 "$ROOT/integrations/skills/$name/SKILL.md" "$skill/SKILL.md"
       if [ -f "$ROOT/integrations/skills/$name/agents/openai.yaml" ] && [ ! -e "$skill/agents/openai.yaml" ]; then

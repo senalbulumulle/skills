@@ -185,8 +185,12 @@ json *cloud_team_exchange(const config *c, const json *args, char *err, size_t c
     if (cloud_depth() || !c->max_depth)
         return failure(err, cap, "Nested cloud collaboration is disabled.");
     int start = !strcmp(json_get_str(args, "action"), "start");
-    if (args->len != 2 || blank(json_get_str(args, start ? "prompt" : "id")))
+    const char *workspace = json_get_str(args, "workspace");
+    size_t expected = start && workspace ? 3 : 2;
+    if (args->len != expected || blank(json_get_str(args, start ? "prompt" : "id")))
         return failure(err, cap, "Start with a prompt, or wait or cancel with the run id.");
+    if (workspace && workspace[0] != '/')
+        return failure(err, cap, "Use the absolute project directory as workspace.");
 
     struct sockaddr_un addr = {.sun_family = AF_UNIX};
     const char *home = getenv("HOME");

@@ -13,10 +13,13 @@ const ui = spawn("python3", ["-B","-c",`
 import contextlib, os, sys
 sys.path.insert(0, "UI")
 import serve
-if os.getenv("CLOUD_LIVE") != "1" and os.getenv("CLOUD_SWITCH") != "1":
+if os.getenv("CLOUD_LIVE") != "1":
     sys.path.insert(0, "tests")
     from test_cloud import Providers
-    serve.cloud_team.cloud_agents.status = Providers().status
+    providers = Providers()
+    serve.cloud_team.cloud_agents.generate = providers.generate
+    if os.getenv("CLOUD_SWITCH") != "1":
+        serve.cloud_team.cloud_agents.status = providers.status
 serve.listen_for_events = lambda telemetry: contextlib.nullcontext()
 serve.serve(0, serve.Telemetry())
 `], {
@@ -69,7 +72,8 @@ try {
   await evaluate('q("[aria-controls=settings-panel]").click()');
   await until('!!q("[name=team_work_mode_cloud]")');
   await until(`
-    q("[name=team_work_mode_cloud]").closest("article").querySelector("code").textContent==="$team_work_mode_cloud" &&
+    !q("[name=team_work_mode_cloud]").closest("article").querySelector("button,code") &&
+    !!q("[name=team_work_mode]").closest("article").querySelector("button.copy") &&
     !q("[data-section=team]") && !q("#team-settings") &&
     q("[name=team_work_mode_cloud]").closest("article").querySelectorAll("input,select").length===1 &&
     q("[name=team_work_mode]").closest("article").offsetTop===q("[name=team_work_mode_cloud]").closest("article").offsetTop
@@ -88,9 +92,8 @@ try {
       prompt:"Fix the attached Python add function to add two numbers. Return the corrected file as a replacement and include the corrected function in the final answer."
     }))
   `);
-  await until('q("#team-status").textContent==="approval" && !q("[data-action=approve]").hidden && !q("[data-action=stop]").hidden');
+  await until('q("#team-status").textContent==="running" && q("[data-action=approve]").hidden && !q("[data-action=stop]").hidden');
   if (process.env.CLOUD_LIVE==="1") {
-    await evaluate('q("[data-action=approve]").click()');
     await until('["complete","failed"].includes(q("#team-status").textContent)',240);
     console.log(await evaluate('q("#team-warnings").textContent+" "+q("#progress-info").textContent+" "+q("#team-answer").textContent'));
     await until('q("#activity div").children.length>=3 && q("#activity").textContent.includes("Syntax check passed") && q("#team-answer").textContent.includes("def add")');
@@ -98,8 +101,7 @@ try {
     await sleep(1000);
     await until('document.querySelector("#team-answer")?.textContent.includes("def add")');
   } else {
-    await evaluate('q("[data-action=stop]").click()');
-    await until('q("#team-status").textContent==="cancelled"');
+    await until('q("#team-status").textContent==="complete" && q("#team-answer").textContent==="final answer"');
   }
   await evaluate('q("[aria-controls=settings-panel]").click()');
   await until('q("[name=team_work_mode_cloud]")?.checked===true && !q("#cancel-features").disabled');

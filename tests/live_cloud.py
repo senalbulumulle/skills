@@ -9,7 +9,7 @@ import cloud_agents
 
 for agent, model in (("codex", "default"), ("claude", "sonnet")):
     assert not cloud_agents.status(agent)["error"]
-    reply, tokens, cost = cloud_agents.generate(
+    reply, tokens, cost, _ = cloud_agents.generate(
         agent, model, "Return only the number of letters in cat. Do not use tools.",
         .5, threading.Event(), time.monotonic() + 60)
     assert "3" in reply and tokens > 0

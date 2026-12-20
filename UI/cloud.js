@@ -12,7 +12,7 @@ function elapsed() {
   if (!r) return;
   const seconds = ["running","paused"].includes(r.state) ? Date.now()/1000-r.started : r.elapsed;
   $("#progress-info").textContent = r.strategy+" · Round "+r.round+"/"+r.settings.rounds+
-    " · "+r.completed+"/"+r.total+" tasks · "+Math.max(0, Math.floor(seconds))+"s · "+
+    " · "+r.completed+"/"+r.total+" steps · "+Math.max(0, Math.floor(seconds))+"s · "+
     usage(Object.values(r.usage).reduce((a,b) => ({tokens:a.tokens+b.tokens, cost:a.cost+b.cost})));
 }
 setInterval(elapsed, 1000);
@@ -23,6 +23,7 @@ function render(data) {
   chat.hidden = !state.settings.enabled;
   const running = ["approval","paused","running","interrupted"].includes(r?.state);
   $("#team-status").textContent = r?.state || "Ready";
+  $("#team-status").classList.toggle("failed", r?.state === "failed");
   $("#team-run").hidden = !r;
   if (!r) return;
   $("#objective").textContent = r.prompt;
@@ -72,12 +73,12 @@ function render(data) {
     return row;
   }));
   if (atEnd) list.scrollTop = list.scrollHeight;
-  $("#technical div").textContent = [r.settings.codex+" / "+r.settings.claude,
+  $("#technical div").textContent = [r.settings.codex+" / "+r.settings.claude, r.workspace || "Text only",
     ...r.instructions.map(v => "You · "+v), ...r.messages.map(m => names[m.agent]+" · "+m.task),
     r.references].join("\n");
   const warnings = [...r.warnings];
-  if (["approval","interrupted"].includes(r.state)) warnings.push("Claude Code has full permissions. Commands and file changes can run without additional prompts. Check for prior changes before resuming.");
-  if (r.state === "approval") warnings.push("Approve sending this request, recent history, shared references and subsequent directions to both cloud providers. Usage charges may apply.");
+  if (r.workspace && ["approval","interrupted"].includes(r.state)) warnings.push("Claude Code has full permissions in "+r.workspace+". Check for prior changes before resuming.");
+  if (r.state === "approval") warnings.push("Approve sharing this task and its context with both providers. Usage charges may apply. For future unattended runs, turn the feature off and save, then turn it on and save again.");
   if (r.state === "paused") warnings.push("Paused after in-flight calls. The timeout continues.");
   $("#team-warnings").textContent = warnings.join("\n");
   const answer = $("#team-answer");

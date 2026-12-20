@@ -12,7 +12,7 @@ import uuid
 
 import cloud_agents
 from cloud_workspace import review
-from cloud_plan import AGENTS, DEFAULTS, CHOICES, LIMITS, message, plan, request
+from cloud_plan import AGENTS, DEFAULTS, CHOICES, LIMITS, message, plan, project_jobs, request, verdict
 from hub import Problem
 
 ACTIVE = ("running", "paused", "approval", "interrupted")
@@ -49,6 +49,17 @@ def storage():
     base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
     config = Path(os.environ.get("HYBRID_LLMS_CONFIG") or base / "hybrid-llms/config")
     return config.with_name(config.name + ".cloud.json")
+
+
+def project_directory(value):
+    try:
+        if isinstance(value, str) and Path(value).is_absolute():
+            path = Path(value).resolve(strict=True)
+            if path.is_dir() and path.parent != path and path != Path.home().resolve():
+                return str(path)
+    except (OSError, RuntimeError, ValueError):
+        pass
+    raise Problem(400, "Use an absolute path to an existing project directory. Home and root are excluded.")
 
 
 class Team:
@@ -147,15 +158,16 @@ class Team:
             check_text(refs, 16000)
             if "\n" not in refs or "\x00" in refs:
                 raise Problem(400, "Share a named text file.")
+        workspace = project_directory(data["workspace"]) if "workspace" in data else None
         history = []
-        if self.run and not data.get("fresh"):
+        if self.run and not data.get("fresh") and self.run.get("workspace") == workspace:
             history = self.run["history"][:]
             if self.run["state"] == "complete":
                 history.append([self.run["prompt"][:1000], self.run["answer"][:2500]])
-        strategy, lead, queue = plan(prompt, cfg)
+        strategy, lead, queue = plan(prompt, cfg, workspace)
         previous = self.run
         self.run = dict(id=uuid.uuid4().hex, prompt=prompt, history=history[-3:], references=refs,
-                        strategy=strategy, lead=lead, settings=cfg, queue=queue, round=1,
+                        strategy=strategy, lead=lead, settings=cfg, workspace=workspace, queue=queue, round=1,
                         state="approval" if cfg["approval"] else "running", started=time.time(),
                         elapsed=0, instructions=[], messages=[], warnings=[], failed=[], busy={},
                         usage={a:dict(tokens=0, cost=0) for a in AGENTS}, answer="",
@@ -181,11 +193,14 @@ class Team:
         self.changed.notify_all()
 
     def codex(self, data):
-        """Expose only the requested run's public outcome. Approval stays in the UI."""
+        """Expose only the requested run's public outcome. Use the dashboard's saved permissions."""
         with self.changed:
             action = data.get("action")
             if action == "start":
-                self.start(dict(prompt=data.get("prompt"), fresh=True))
+                start = dict(prompt=data.get("prompt"), fresh=True)
+                if "workspace" in data:
+                    start["workspace"] = data["workspace"]
+                self.start(start)
             elif action in ("wait", "cancel"):
                 if not self.run or self.run["id"] != data.get("id"):
                     raise Problem(409, "No matching cloud run.")
@@ -259,7 +274,8 @@ class Team:
                 self.gate()
             self.next_call[agent] = time.monotonic() + 1
             try:
-                return self.providers.generate(agent, cfg[agent], prompt, dollars, self.cancel, self.deadline)
+                return self.providers.generate(agent, cfg[agent], prompt, dollars, self.cancel, self.deadline,
+                                               self.run.get("workspace"))
             except cloud_agents.Unavailable as error:
                 # Claude may have changed files before the CLI failed. Avoid replaying the call.
                 if agent == "claude":
@@ -298,11 +314,11 @@ class Team:
                     if isinstance(result, str):
                         r["warnings"].append(result)
                         r["failed"].append(agent)
-                        if not cfg["fallback"] or len(r["failed"]) == len(AGENTS):
+                        if r.get("workspace") or not cfg["fallback"] or len(r["failed"]) == len(AGENTS):
                             raise Problem(503, "Provider unavailable.")
                         self.save()
                         continue
-                    raw, tokens, cost = result
+                    raw, tokens, cost, checked = result
                     usage = r["usage"][agent]
                     usage["tokens"] += tokens
                     usage["cost"] += cost if cost is not None else tokens*cfg["rate"]/1e6
@@ -313,7 +329,7 @@ class Team:
                         self.save()
                         continue
                     if j.get("final"):
-                        r["answer"] = raw
+                        self.evaluate(j, raw, checked)
                     else:
                         kind, text, again, replacement, notes = message(raw)
                         candidate = review(r["references"], replacement) if r["references"] else None
@@ -325,6 +341,24 @@ class Team:
                     r["queue"][0].remove(j)
                     r["elapsed"] = cfg["timeout"] - (self.deadline-time.monotonic())
                     self.save()
+
+    def evaluate(self, job, raw, checked):
+        r = self.run
+        project = r.get("workspace")
+        status, answer = verdict(raw, project, checked)
+        if project and status == "complete":
+            writer = next(m for m in reversed(r["messages"]) if m["agent"] == "claude")
+            if writer["type"] != "completion" or writer["again"] or not writer["notes"].get("checks", "").strip():
+                status, answer = "incomplete", "Claude must finish the requested work and report checks and outcomes."
+        if status == "complete":
+            r["answer"] = answer
+            return
+        if status == "blocked" or r["failed"] or r["round"] >= r["settings"]["rounds"]:
+            raise Problem(409, "Task unfinished. " + answer[:2500])
+        # Preserve the review before scheduling more work. The failed verdict consumed a call.
+        r["messages"].append(dict(agent=job["agent"], type="feedback", text=answer[:12000],
+                                  again=True, round=r["round"], task=job["task"], file=None))
+        r["total"] += 1
 
     def advance(self):
         r = self.run
@@ -343,7 +377,14 @@ class Team:
             issues = [m for m in current if m["again"] or m["type"] in ("question", "disagreement", "review request")]
             if cfg["delegate"]:
                 issues.extend(m for m in current if m["type"] == "task assignment" and m not in issues)
-            if issues and r["round"] < cfg["rounds"] and len(available) > 1:
+            if r.get("workspace"):
+                if issues and r["round"] < cfg["rounds"]:
+                    r["round"] += 1
+                    r["queue"] = [project_jobs(repair=True)]
+                    r["total"] += len(r["queue"][0])
+                else:
+                    r["queue"] = [[dict(agent="codex", task="Verify the finished project and report the outcome.", final=True)]]
+            elif issues and r["round"] < cfg["rounds"] and len(available) > 1:
                 r["round"] += 1
                 order = sorted(available, key=lambda a: a == issues[-1]["agent"])
                 task = "Resolve outstanding questions and disagreements with evidence. Refine the solution."
@@ -356,7 +397,7 @@ class Team:
         group = r["queue"][0]
         for j in group:
             j.setdefault("context", len(r["messages"]))
-            if j.get("final"):
+            if j.get("final") and not r.get("workspace"):
                 j["agent"] = r["lead"]
             if j["agent"] in r["failed"]:
                 j["agent"] = available[0]

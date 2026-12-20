@@ -22,9 +22,9 @@ const catalog = {
   },
   team_work_mode_cloud: {
     title: "Team Work Mode (Cloud)",
-    description: "Start a task in Codex and monitor both agents in the dashboard. Both providers receive shared prompts and files. Usage costs may increase.",
-    warning: "Claude Code has full permissions to run commands and edit files without individual prompts.",
-    examples: [["Use your last request or add a task after the command", "$team_work_mode_cloud"]]
+    description: "Use $team_work_mode_cloud in Codex to start both models together. Claude makes the requested changes and Codex checks the result. Follow progress or stop a run on the dashboard.",
+    warning: "Once enabled, tasks start without approval. Both providers can receive project data and charge for usage. Claude Code has full permissions to run commands and edit files.",
+    examples: []
   }
 };
 const details = {
@@ -137,9 +137,10 @@ function featureCard(key, feature) {
   header.append(emblem(key), el("h4", "", feature.title), toggle);
   const examples = el("div", "examples");
   for (const [label, command] of feature.examples) examples.append(commandExample(label, command));
-  card.append(header, el("p", "", feature.description), examples);
-  if (key === "team_work_mode") examples.before(teamOptions());
-  if (feature.warning) examples.before(el("p", "warning", feature.warning));
+  card.append(header, el("p", "", feature.description));
+  if (key === "team_work_mode") card.append(teamOptions());
+  if (feature.warning) card.append(el("p", "warning", feature.warning));
+  if (feature.examples.length) card.append(examples);
   card.dataset.search = [feature.title, feature.description, ...feature.examples.flat()].join(" ").toLowerCase();
   if (state.locked.includes(key)) {
     card.append(el("p", "warning", "Controlled by HYBRID_LLMS_" + key.toUpperCase() + "."));
@@ -225,7 +226,8 @@ save.onclick = async () => {
   update();
   try {
     if (team_work_mode_cloud !== undefined) {
-      const team = await api("team/settings", {enabled:team_work_mode_cloud}, AbortSignal.timeout(20000));
+      const team = await api("team/settings", team_work_mode_cloud ? {enabled:true, approval:false} : {enabled:false},
+                             AbortSignal.timeout(20000));
       state.features.team_work_mode_cloud = team.settings.enabled;
       cloudSaved = true;
     }

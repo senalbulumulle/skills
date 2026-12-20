@@ -1,4 +1,5 @@
 """Non-interactive cloud team CLI adapters. Never forward diagnostics or tool events."""
+from contextlib import nullcontext
 import json
 import os
 from pathlib import Path
@@ -40,17 +41,20 @@ def status(agent):
     return dict(models=models, error=error)
 
 
-def command(agent, model, dollars):
+def command(agent, model, dollars, workspace=None):
     if agent == "claude":
         # Per-process permission mode only. Keep unrelated MCP servers out of the team.
-        return ["claude", "-p", "--permission-mode", "bypassPermissions", "--tools", "default",
-                "--strict-mcp-config",
+        return ["claude", "-p", "--permission-mode", "bypassPermissions" if workspace else "dontAsk",
+                "--tools", "default" if workspace else "",
+                "--strict-mcp-config", "--setting-sources", "user",
                 "--no-session-persistence", "--output-format", "json", "--model", model,
                 "--max-budget-usd", str(dollars)]
     args = ["codex", "-a", "never", "exec", "--ignore-user-config", "--ephemeral",
             "--skip-git-repo-check", "--sandbox", "read-only", "--json",
             "-c", 'web_search="disabled"', "-c", "project_doc_max_bytes=0"]
-    for feature in ("shell_tool", "apps", "hooks", "plugins", "multi_agent"):
+    if not workspace:
+        args.extend(["--disable", "shell_tool"])
+    for feature in ("apps", "hooks", "plugins", "multi_agent"):
         args.extend(["--disable", feature])
     if model != "default":
         args.extend(["--model", model])
@@ -65,22 +69,28 @@ def parse(agent, raw):
         usage = data["usage"]
         tokens = sum(usage.get(k, 0) for k in ("input_tokens", "output_tokens",
                      "cache_creation_input_tokens", "cache_read_input_tokens"))
-        return data["result"], tokens, data.get("total_cost_usd")
+        return data["result"], tokens, data.get("total_cost_usd"), False
     answer = ""
     usage = {}
+    checked = False
     for line in raw.splitlines():
         event = json.loads(line)
-        if event["type"] == "item.completed" and event["item"]["type"] == "agent_message":
-            answer = event["item"]["text"]
+        if event["type"] == "item.completed":
+            item = event["item"]
+            if item["type"] == "agent_message":
+                answer = item["text"]
+            elif item["type"] == "command_execution" and item.get("exit_code") == 0:
+                checked = True
         if event["type"] == "turn.completed":
             usage = event["usage"]
-    return answer, usage["input_tokens"] + usage["output_tokens"], None
+    return answer, usage["input_tokens"] + usage["output_tokens"], None, checked
 
 
-def generate(agent, model, prompt, dollars, cancel, deadline):
-    with tempfile.TemporaryDirectory(prefix="hybrid-team-") as root:
+def generate(agent, model, prompt, dollars, cancel, deadline, workspace=None):
+    directory = nullcontext(workspace) if workspace else tempfile.TemporaryDirectory(prefix="hybrid-team-")
+    with directory as root:
         try:
-            with subprocess.Popen(command(agent, model, dollars), cwd=root, start_new_session=True,
+            with subprocess.Popen(command(agent, model, dollars, workspace), cwd=root, start_new_session=True,
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.DEVNULL, env=dict(os.environ, HYBRID_LLMS_DEPTH="1")) as proc:
                 data = prompt.encode()
@@ -101,10 +111,10 @@ def generate(agent, model, prompt, dollars, cancel, deadline):
                             pass
                 if proc.returncode or len(raw) > 4_000_000:
                     raise Unavailable(f"Check {agent} model access, login, CLI version and rate limits.")
-                answer, tokens, cost = parse(agent, raw)
+                answer, tokens, cost, checked = parse(agent, raw)
                 if not isinstance(answer, str) or not answer.strip() or not tokens:
                     raise ValueError()
-                return answer.strip(), tokens, cost
+                return answer.strip(), tokens, cost, checked
         except TimeoutError:
             raise
         except (OSError, KeyError, ValueError, AttributeError, TypeError) as exc:

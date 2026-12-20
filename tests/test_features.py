@@ -103,7 +103,7 @@ class Features(unittest.TestCase):
         ui.wait(timeout=3)
         cloud = Path(self.env["XDG_CONFIG_HOME"], "hybrid-llms", "config.cloud.json")
         cloud.parent.mkdir(parents=True, exist_ok=True)
-        cloud.write_text(json.dumps({"settings":{"enabled":True}}))
+        cloud.write_text(json.dumps({"settings":{"enabled":True,"approval":True}}))
         self.dashboard()
         pending = start()["structuredContent"]
         self.assertEqual(pending["state"], "approval")
@@ -118,6 +118,63 @@ class Features(unittest.TestCase):
         self.env["HYBRID_LLMS_DEPTH"] = "1"
         mcp = self.process(BINARY, "mcp")
         self.assertIn("Nested", start()["content"][0]["text"])
+
+    def test_unattended_cloud_project(self):
+        project = self.home / "project with spaces"
+        project.mkdir()
+        source = project / "add.py"
+        source.write_text("def add(a, b): return a-b\n")
+        # Exercise the real CLI boundaries without using either provider account.
+        for agent in ("claude", "codex"):
+            script = self.home / agent
+            script.write_text("""#!/usr/bin/env python3
+import json, sys, time
+from pathlib import Path
+agent = Path(sys.argv[0]).name
+context = json.loads(sys.stdin.read().split("\\n", 1)[1])
+usage = dict(input_tokens=10, output_tokens=5)
+assert Path("add.py").is_file()
+if not context["assignment"].get("final"):
+    Path(agent).touch()
+    for _ in range(100):
+        if Path("claude").exists() and Path("codex").exists():
+            break
+        time.sleep(.02)
+    else:
+        sys.exit(1)
+if agent == "claude":
+    assert "bypassPermissions" in sys.argv
+    source = Path("add.py")
+    source.write_text(source.read_text().replace("a-b", "a+b"))
+    import runpy
+    assert runpy.run_path("add.py")["add"](2, 3) == 5
+    report = dict(type="completion", text="Fixed addition", checks="add(2, 3) passed")
+    print(json.dumps(dict(result=json.dumps(report), usage=usage)))
+else:
+    assert "read-only" in sys.argv and "shell_tool" not in sys.argv
+    reply = dict(type="feedback", text="Check the sum")
+    if context["assignment"].get("final"):
+        assert "a+b" in Path("add.py").read_text()
+        print(json.dumps(dict(type="item.completed", item=dict(type="command_execution", exit_code=0))))
+        reply = dict(status="complete", answer="Fixed addition", checks="Inspected add.py")
+    print(json.dumps(dict(type="item.completed", item=dict(type="agent_message", text=json.dumps(reply)))))
+    print(json.dumps(dict(type="turn.completed", usage=usage)))
+""")
+            script.chmod(0o700)
+        self.env["PATH"] = str(self.home) + os.pathsep + self.env["PATH"]
+        cloud = self.home / "hybrid-llms/config.cloud.json"
+        cloud.parent.mkdir(parents=True, exist_ok=True)
+        cloud.write_text(json.dumps({"settings":{"enabled":True}}))
+        self.dashboard()
+        mcp = self.process(BINARY, "mcp")
+        tool = "team_work_mode_cloud"
+        result = self.call(mcp, tool, action="start", prompt="Fix addition", workspace=str(project))
+        run = result["structuredContent"]
+        self.assertEqual(run["state"], "running")
+        result = self.call(mcp, tool, action="wait", id=run["id"])["structuredContent"]
+        self.assertEqual(result["state"], "complete", result)
+        self.assertIn("Inspected add.py", result["answer"])
+        self.assertIn("a+b", source.read_text())
 
     def test_live_feature(self):
         dashboard = self.dashboard()
