@@ -1,0 +1,4 @@
+interface:
+  display_name: "Mac Cleaning"
+  short_description: "Find large Mac caches, project builds and Codex worktrees"
+  default_prompt: "Use $mac-cleaning to rank large caches, project builds and Codex worktrees on my Mac and show me a cleanup plan before deleting anything."
