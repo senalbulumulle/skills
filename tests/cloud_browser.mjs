@@ -79,7 +79,7 @@ try {
     q("[name=team_work_mode]").closest("article").offsetTop===q("[name=team_work_mode_cloud]").closest("article").offsetTop
   `);
   await evaluate('q("[name=team_work_mode_cloud]").click();q("#cancel-features").click();q("[aria-controls=settings-panel]").click()');
-  await until('q("[name=team_work_mode_cloud]")?.checked===false');
+  await until('q("[name=team_work_mode_cloud]")?.checked===false && !q("#cancel-features").disabled');
   await evaluate('q("[name=team_work_mode_cloud]").click();q("#save-features").click()');
   await until('!q("#team-chat").hidden && q("#save-features").disabled && !q("[name=team_work_mode]").checked');
   await until('!q("#team-chat :is(form,textarea,input,select)") && q("#team-status").textContent==="Ready"');
@@ -95,13 +95,13 @@ try {
   await until('q("#team-status").textContent==="running" && q("[data-action=approve]").hidden && !q("[data-action=stop]").hidden');
   if (process.env.CLOUD_LIVE==="1") {
     await until('["complete","failed"].includes(q("#team-status").textContent)',240);
-    console.log(await evaluate('q("#team-warnings").textContent+" "+q("#progress-info").textContent+" "+q("#team-answer").textContent'));
-    await until('q("#activity div").children.length>=3 && q("#activity").textContent.includes("Syntax check passed") && q("#team-answer").textContent.includes("def add")');
+    console.log(await evaluate('q("#team-warnings").textContent+" "+q("#progress-info").textContent'));
+    await until('q("#activity div").children.length>=3 && q("#activity").textContent.includes("Syntax check passed") && q("#activity").textContent.includes("def add")');
     await call("Page.reload");
     await sleep(1000);
-    await until('document.querySelector("#team-answer")?.textContent.includes("def add")');
+    await until('document.querySelector("#activity")?.textContent.includes("def add")');
   } else {
-    await until('q("#team-status").textContent==="complete" && q("#team-answer").textContent==="final answer"');
+    await until('q("#team-status").textContent==="complete" && !q("#team-answer") && q("#activity div").childElementCount>0');
   }
   await evaluate('q("[aria-controls=settings-panel]").click()');
   await until('q("[name=team_work_mode_cloud]")?.checked===true && !q("#cancel-features").disabled');

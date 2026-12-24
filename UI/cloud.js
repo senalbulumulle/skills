@@ -81,14 +81,6 @@ function render(data) {
   if (r.state === "approval") warnings.push("Approve sharing this task and its context with both providers. Usage charges may apply. For future unattended runs, turn the feature off and save, then turn it on and save again.");
   if (r.state === "paused") warnings.push("Paused after in-flight calls. The timeout continues.");
   $("#team-warnings").textContent = warnings.join("\n");
-  const answer = $("#team-answer");
-  answer.textContent = r.state === "complete" ? r.answer : "";
-  if (r.state === "complete" && r.settings.output === "individual") {
-    answer.textContent = Object.keys(names).map(a => {
-      const last = r.messages.filter(m => m.agent===a).pop();
-      return last ? names[a]+"\n"+last.text : "";
-    }).join("\n\n");
-  }
   if (!running && $("#activity").dataset.finished !== r.id) {
     $("#activity").dataset.finished = r.id;
     $("#activity").open = r.settings.output === "transcript" || r.state !== "complete";

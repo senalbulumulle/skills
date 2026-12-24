@@ -22,7 +22,6 @@
 #team-chat :is(article,details div,#team-warnings,#objective) { white-space:pre-wrap; }
 #team-chat article { font:16px/1.6 system-ui,sans-serif; }
 #team-chat article strong { font:13px var(--mono); }
-#team-answer:not(:empty) { border-left:2px solid var(--local); padding:0 18px; margin:22px 0; }
 #team-chat button {
   cursor:pointer;
   color:var(--paper); font:inherit; background:#180d21; padding:10px 14px; border-radius:14px;
