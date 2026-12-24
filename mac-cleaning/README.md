@@ -12,6 +12,16 @@ Use the Mac Cleaning skill in this folder to show me the 10 biggest items in its
 
 The default scan ranks shared caches, developer tools and project folders together. It checks `~/.cache`, Cargo, Gradle, Go, pnpm, Android, Xcode and VM storage, among others. A large result can contain apps, dependencies, models or virtual disks. Its size is not a savings estimate.
 
+### Investigate a full Mac
+
+The default scan also checks app caches in Application Support and common Chrome, Edge, Brave and Chromium profiles. For a broader read-only report, run
+
+```sh
+python3 scripts/mac_cleaning.py scan --macos --limit 20
+```
+
+This includes sandboxed app caches, shared caches and logs, updates, virtual memory, Xcode products, device backups, Mail, Messages attachments, Downloads and Trash. macOS may ask for access. Skipped folders leave gaps in the ranking. The report shows folder sizes and cannot reproduce the System Data total in Storage settings. All added locations are review only. Browser caches can contain offline data.
+
 ### Find large builds inside projects
 
 The scanner looks for projects up to six directories below `~/Local-Project`, `~/Projects`, `~/Developer`, `~/Code`, `~/Documents/GitHub`, `~/src` and `~/repos`. It recognizes Rust and Maven `target`, Swift `.build`, Gradle, Flutter and CMake builds, Node dependencies, JavaScript builds and Python environments. For ambiguous names like `build` it requires a matching project file. It ranks the outer folder once and skips discovery inside it, symlinks, hidden source directories and nested filesystems.

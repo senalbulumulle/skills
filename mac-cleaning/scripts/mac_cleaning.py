@@ -67,7 +67,7 @@ def children(folder):
         if folder.resolve() != folder or not folder.is_dir():
             return []
         return list(folder.iterdir())
-    except OSError as error:
+    except (OSError, RuntimeError) as error:
         print(f"Skipped {folder!s} ({error})", file=sys.stderr)
         return []
 
@@ -113,7 +113,36 @@ def project_storage(roots):
             dirs[:] = descend
 
 
-def candidates(codex_only, roots):
+def app_caches():
+    support = LIB / "Application Support"
+    for app in children(support):
+        if app != APP:
+            for name in ("Cache", "Code Cache", "GPUCache", "CachedData", "CachedExtensionVSIXs"):
+                yield app / name, "application cache"
+    for browser in ("Google/Chrome", "Microsoft Edge", "BraveSoftware/Brave-Browser", "Chromium"):
+        for profile in children(support / browser):
+            if profile.name == "Default" or profile.name.startswith("Profile "):
+                for name in ("Cache", "Code Cache", "GPUCache", "Service Worker/CacheStorage"):
+                    yield profile / name, "browser cache, may include offline data"
+
+
+def macos_storage():
+    yield HOME / ".Trash", "Trash"
+    yield HOME / "Downloads", "downloads"
+    yield LIB / "Application Support/MobileSync/Backup", "device backups"
+    yield LIB / "Messages/Attachments", "message attachments"
+    yield LIB / "Mail", "local mail data"
+    yield LIB / "Developer/Xcode/Products", "Xcode products"
+    for root, suffix in (("Containers", "Data/Library/Caches"), ("Group Containers", "Library/Caches")):
+        for app in children(LIB / root):
+            yield app / suffix, "sandboxed app caches"
+    for path, kind in (("/Library/Caches", "shared caches"), ("/Library/Logs", "shared logs"),
+                       ("/Library/Updates", "software updates"), ("/private/var/log", "system logs"),
+                       ("/private/var/vm", "virtual memory")):
+        yield Path(path), kind
+
+
+def candidates(codex_only, roots, macos=False):
     paths = CODEX_CACHES | (set(children(CODEX)) - {TREES})
     for group in children(TREES):
         # Codex commonly groups checkouts under worktrees/<id>/<project>.
@@ -123,6 +152,9 @@ def candidates(codex_only, roots):
         return dict.fromkeys(paths)
     paths.update(REMOVABLE, INVENTORY, children(CACHES), children(HOME / ".cache"))
     entries = dict.fromkeys(paths)
+    entries.update(app_caches())
+    if macos:
+        entries.update(macos_storage())
     entries.update(project_storage(roots))
     return entries
 
@@ -263,6 +295,8 @@ def run():
     for name in ("scan", "inspect", "preview", "clean"):
         sub = actions.add_parser(name)
         if name == "scan":
+            sub.add_argument("--macos", action="store_true",
+                             help="include shared storage and private user folders (may prompt for access)")
             scope = sub.add_mutually_exclusive_group()
             scope.add_argument("--codex-only", action="store_true", help="scan only Codex storage")
             scope.add_argument("--no-projects", action="store_true", help="skip project discovery")
@@ -290,7 +324,9 @@ def run():
                 if not root.is_dir() or root.resolve() != root:
                     parser.error("--project-root requires an existing absolute directory without symlinks")
             roots = () if args.no_projects else (args.project_root or PROJECT_ROOTS)
-            entries = candidates(args.codex_only, roots)
+            if args.macos and args.codex_only:
+                parser.error("--macos cannot be combined with --codex-only")
+            entries = candidates(args.codex_only, roots, args.macos)
         report(entries, args.limit)
     else:
         target(args.path, args.action == "clean")

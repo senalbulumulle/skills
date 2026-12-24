@@ -42,6 +42,34 @@ class CleanupTests(unittest.TestCase):
         self.git("commit", "-qm", "init")
         self.git("worktree", "add", "-q", "--detach", self.tree)
 
+    def test_app_and_extended_storage(self):
+        support = self.home / "Library/Application Support"
+        app = support / "Editor/Code Cache"
+        browser = support / "Google/Chrome/Profile 2/Service Worker/CacheStorage"
+        backup = support / "MobileSync/Backup"
+        sandbox = self.home / "Library/Containers/example/Data/Library/Caches"
+        for path in (app, browser, backup, sandbox):
+            path.mkdir(parents=True)
+        (support / "Alias").symlink_to(app.parent)
+        normal = self.cli("scan", "--no-projects", "--limit", "0")
+        self.assertIn(str(app), normal)
+        self.assertIn(str(browser), normal)
+        self.assertNotIn("Alias", normal)
+        self.assertNotIn(str(backup), normal)
+        self.assertNotIn(str(sandbox), normal)
+        self.assertNotIn(str(app), self.cli("scan", "--codex-only"))
+        self.cli("scan", "--macos", "--codex-only", ok=False)
+        # Stub du so tests never measure the host's shared directories.
+        du = self.home / "du"
+        du.write_text("#!/bin/sh\necho 42\n")
+        du.chmod(0o755)
+        self.env["PATH"] = str(self.home) + os.pathsep + self.env["PATH"]
+        extended = self.cli("scan", "--macos", "--no-projects", "--limit", "0")
+        for path in (app, browser, backup, sandbox):
+            self.assertIn("review only", next(line for line in extended.splitlines() if str(path) in line))
+            self.cli("clean", path, "--apply", ok=False)
+            self.assertTrue(path.exists())
+
     def test_scan_preview_apply(self):
         payload = self.cache / "data"
         payload.write_bytes(os.urandom(100000))

@@ -1,6 +1,6 @@
 ---
 name: mac-cleaning
-description: Diagnose low disk space on macOS, find large project builds, dependency stores, application caches, Codex data and stale Git worktrees, and perform authorized targeted cleanup.
+description: Diagnose low disk space on macOS, find large project builds, dependency stores, application and browser caches, macOS System Data, device backups, Codex data and stale Git worktrees, and perform authorized targeted cleanup.
 ---
 
 # Mac cleaning
@@ -11,6 +11,8 @@ Run `python3 scripts/mac_cleaning.py` relative to this skill's directory. The he
 
 - Start with `scan` for a read-only ranking. Use `scan --codex-only` for a Codex-only audit. If the user suspects Codex but wants to explain a full disk, compare that result with the full scan. Separate Codex storage from unrelated builds. Use `--limit 0` for all results.
 - A full scan checks shared caches and searches common project roots including `~/Local-Project` and `~/Projects` for build output and dependencies. Use `scan --project-root "/absolute/folder"` (repeatable) to replace the default roots, including for projects nested over six levels deep. Use `--no-projects` to skip discovery.
+- The default scan includes common app and Chromium profile caches under Application Support. For a full-disk diagnosis or unexplained System Data, use `scan --macos` when the scope permits. This adds sandbox caches, shared caches, logs, updates, virtual memory, device backups, Mail, Messages attachments, Downloads and Trash. Expect possible privacy prompts. Report skipped locations as unknown. Treat these additions as review only and preserve offline data.
+- If usage remains unexplained, check `tmutil listlocalsnapshots /` and `diskutil apfs list`. Report snapshot presence separately from measured folder sizes. A snapshot count cannot establish reclaimable bytes.
 - Project matches are review only. Inspect large build folders to separate intermediate files from compiled apps and release binaries. For example, inspect a Rust `target` and then its largest profile such as `target/debug`. Report the parent size once. A project built through Codex can occupy far more space than Codex itself.
 - To investigate a large folder, run `inspect "/absolute/folder"` to rank its children. For a broader audit, check relevant areas such as ~/Library/Application Support, ~/Library/Developer, project roots and ~/Downloads. Respect the requested scope. Avoid reading file contents or dumping private filenames into chat.
 - When relevant, use native inventories such as `docker system df -v` on the intended local context or `brew cleanup --dry-run`. Treat VM disks, container volumes, backups, archives, personal files and unknown directories as review only.
