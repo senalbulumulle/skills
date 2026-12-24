@@ -134,14 +134,10 @@ agent = Path(sys.argv[0]).name
 context = json.loads(sys.stdin.read().split("\\n", 1)[1])
 usage = dict(input_tokens=10, output_tokens=5)
 assert Path("add.py").is_file()
-if not context["assignment"].get("final"):
+job = context["assignment"]
+if job.get("write"):
     Path(agent).touch()
-    for _ in range(100):
-        if Path("claude").exists() and Path("codex").exists():
-            break
-        time.sleep(.02)
-    else:
-        sys.exit(1)
+    assert not Path("claude" if agent == "codex" else "codex").exists()
 if agent == "claude":
     assert "bypassPermissions" in sys.argv
     source = Path("add.py")
@@ -151,11 +147,11 @@ if agent == "claude":
     report = dict(type="completion", text="Fixed addition", checks="add(2, 3) passed")
     print(json.dumps(dict(result=json.dumps(report), usage=usage)))
 else:
-    assert "read-only" in sys.argv and "shell_tool" not in sys.argv
-    reply = dict(type="feedback", text="Check the sum")
+    assert ("workspace-write" if job.get("write") else "read-only") in sys.argv and "shell_tool" not in sys.argv
+    reply = dict(type="completion", text="Check the sum", checks="tested")
     if context["assignment"].get("final"):
-        assert "a+b" in Path("add.py").read_text()
-        print(json.dumps(dict(type="item.completed", item=dict(type="command_execution", exit_code=0))))
+        assert "a+b" in Path("add.py").read_text() and Path("codex").exists() and Path("claude").exists()
+        print(json.dumps(dict(type="item.completed", item=dict(type="command_execution", command="python3 -m py_compile add.py", exit_code=0))))
         reply = dict(status="complete", answer="Fixed addition", checks="Inspected add.py")
     print(json.dumps(dict(type="item.completed", item=dict(type="agent_message", text=json.dumps(reply)))))
     print(json.dumps(dict(type="turn.completed", usage=usage)))

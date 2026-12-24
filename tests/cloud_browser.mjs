@@ -99,7 +99,9 @@ try {
     await call("Page.reload");
     await sleep(1000);
   }
-  await until('q("#team-status")?.textContent==="complete" && !q("#activity, #technical, #team-answer") && q("#team-chat progress").position===1');
+  await until('q("#team-status")?.textContent==="complete" && q("#team-chat progress").position===1');
+  await until('q("#team-board article") && q("#team-result").textContent && q("#team-thread").textContent && q("#team-log").textContent');
+  await until('q("#team-mode").textContent==="autonomous" && q("#team-projects button").getAttribute("aria-pressed")==="true"');
   await evaluate('q("[aria-controls=settings-panel]").click()');
   await until('q("[name=team_work_mode_cloud]")?.checked===true && !q("#cancel-features").disabled');
   await evaluate('q("[name=team_work_mode_cloud]").click();q("#save-features").click()');

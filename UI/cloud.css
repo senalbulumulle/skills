@@ -33,3 +33,15 @@
 @media(max-width:760px) {
   #team-chat .agents { grid-template-columns:1fr; }
 }
+#team-options, #team-projects { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:12px 0; font-size:14px; }
+#team-options span { color:var(--muted); }
+#team-mode, #team-projects button { text-transform:capitalize; }
+#team-projects button[aria-pressed=true] { border-color:var(--local); color:var(--local); }
+#team-board { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; margin:18px 0; }
+#team-board section { border-radius:14px; background:#10091755; padding:10px; max-height:320px; overflow:auto; }
+#team-board strong { font-size:13px; color:var(--muted); }
+#team-board article { margin-top:10px; padding:10px; border:1px solid var(--rule); border-radius:10px; font-size:13px; }
+#team-board article div { color:var(--paper); margin-top:4px; }
+#team-changes div { font:13px/1.6 monospace; }
+#team-result { white-space:pre-wrap; line-height:1.55; }
+@media(max-width:850px) { #team-board { grid-template-columns:repeat(2,minmax(0,1fr)); } }

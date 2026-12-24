@@ -21,6 +21,7 @@ import sys
 
 sys.dont_write_bytecode = True
 import cloud_team
+from cloud_fleet import Fleet
 import hardware
 import hub
 import library
@@ -446,7 +447,7 @@ def serve(port, telemetry):
     with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server, listen_for_events(telemetry) as directory:
         server.telemetry = telemetry
         try:
-            server.team = cloud_team.Team()
+            server.team = Fleet()
         except (OSError, ValueError, TypeError, KeyError, AttributeError, ModelError):
             server.team = None
             print("Cloud team state is unreadable. Check the cloud configuration file.", file=sys.stderr)
@@ -457,9 +458,7 @@ def serve(port, telemetry):
                 server.serve_forever()
         finally:
             if server.team:
-                with server.team.changed:
-                    server.team.cancel.set()
-                    server.team.changed.notify_all()
+                server.team.shutdown()
             server.downloads.shutdown()
 
 

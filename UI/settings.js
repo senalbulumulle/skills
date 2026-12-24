@@ -22,7 +22,7 @@ const catalog = {
   },
   team_work_mode_cloud: {
     title: "Team Work Mode (Cloud)",
-    description: "Use $team_work_mode_cloud in Codex to start both models together. Claude makes the requested changes and Codex checks the result. Follow progress or stop a run on the dashboard.",
+    description: "Use $team_work_mode_cloud in Codex to start both models together. Both agents edit project copies and review the merged result. Claude has full host permissions. Follow progress or stop a run on the dashboard.",
     warning: "Once enabled, tasks start without approval. Both providers can receive project data and charge for usage. Claude Code has full permissions to run commands and edit files.",
     examples: []
   }

@@ -30,6 +30,11 @@
       <h1>Runtime <i>overview</i></h1>
       <section class="glass" id="team-chat" hidden aria-label="Cloud team status">
         <header><h2>Team Work Mode <i>(Cloud)</i></h2><strong id="team-status"></strong></header>
+        <div id="team-options">
+          <span>Future runs</span><button id="team-mode"></button>
+          <button id="team-alerts">Enable notifications</button>
+        </div>
+        <nav id="team-projects" aria-label="Cloud projects"></nav>
         <div id="team-run" hidden>
           <details id="team-history"><summary>Conversation history</summary><div></div></details>
           <p id="objective"></p>
@@ -37,9 +42,15 @@
           <progress aria-label="Task progress"></progress>
           <div id="progress-info"></div>
           <div id="team-warnings" role="status"></div>
+          <div id="team-board"></div>
+          <details><summary>Collaboration activity</summary><div id="team-thread"></div></details>
+          <details id="team-changes"><summary>File changes</summary><div></div></details>
+          <details><summary>Run history and checks</summary><div id="team-log"></div></details>
+          <p id="team-result"></p>
           <div id="run-controls">
             <button data-action="approve">Approve run</button>
             <button data-action="pause">Pause</button><button data-action="resume">Resume</button>
+            <button data-action="direct">Send direction</button>
             <button data-action="stop">Stop</button>
           </div>
         </div>

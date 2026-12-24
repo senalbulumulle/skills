@@ -57,7 +57,7 @@ The [skill](integrations/skills/suggest_advanced_prompts/SKILL.md) asks for a re
 
 Run `scripts/install.sh` and restart Codex. Sign in with `codex login` and `claude auth login`, start `make ui`, then enable **Settings → Features → Team Work Mode (Cloud)** and save. Keep the dashboard running. Use `$team_work_mode_cloud` alone for your last request or append a task.
 
-Enabling the feature authorizes unattended runs. For project tasks, Claude implements and tests changes while Codex inspects the same project. Codex checks the finished files and sends incomplete work back for correction within the run limits. **Claude Code has full permissions** to run commands and change files. Both providers can receive project data and charge for usage. See the [cloud collaboration guide](docs/cloud-team.md) for upgrading, permissions, limits and recovery.
+Enabling the feature authorizes unattended runs. Both agents can implement tasks in separate project copies. The dashboard merges their changes, coordinates peer review and publishes verified files. Use the cloud panel to choose supervised, semi-autonomous or autonomous operation for future runs. **Claude Code has full host permissions.** Use a trusted, isolated environment. Both providers can receive project data and charge for usage. See the [cloud collaboration guide](docs/cloud-team.md) for permissions, verification limits and recovery.
 
 ## Team Work Mode
 

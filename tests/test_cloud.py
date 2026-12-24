@@ -30,11 +30,11 @@ class Providers:
     def status(self, agent):
         return dict(models=[DEFAULTS[agent]], error="Login required" if agent in self.offline else "")
 
-    def generate(self, agent, model, prompt, dollars, cancel, deadline, workspace):
+    def generate(self, agent, model, prompt, dollars, cancel, deadline, workspace, writable=False):
         context = json.loads(prompt.split("\n", 1)[1])
         self.calls.append((agent, context))
         self.entered.set()
-        if self.barrier and not context["contributions"]:
+        if self.barrier and (context["assignment"].get("write") or (not workspace and not context["contributions"])):
             self.barrier.wait(2)
         while not self.wait.wait(.01):
             if cancel.is_set():
@@ -45,7 +45,7 @@ class Providers:
             reply = (self.status_reports.pop(0) if self.status_reports else
                      json.dumps(dict(status="complete", answer="final answer", checks="checked files")))
             return reply, 20, .01, self.checked
-        if workspace and agent == "claude":
+        if workspace and (agent == "claude" or writable):
             return json.dumps(dict(type="completion", text="Finished edits", checks="tests passed")), 10, .01, False
         return json.dumps(dict(type="question" if self.again else "proposal",
                                text=agent+" contribution", again=self.again)), 10, .01, False
@@ -55,6 +55,8 @@ class TeamTests(unittest.TestCase):
     def setUp(self):
         root = tempfile.TemporaryDirectory()
         self.addCleanup(root.cleanup)
+        self.project = Path(root.name)/"project"
+        self.project.mkdir()
         self.providers = Providers()
         self.team = Team(Path(root.name)/"state", self.providers)
         self.team.configure(dict(enabled=True))
@@ -81,7 +83,7 @@ class TeamTests(unittest.TestCase):
         return self.team.run
 
     def test_claude_permissions_are_scoped_to_team_calls(self):
-        project = str(self.team.path.parent)
+        project = str(self.project)
         args = cloud_agents.command("claude", "sonnet", 1, project)
         self.assertEqual(args[args.index("--permission-mode")+1], "bypassPermissions")
         self.assertEqual(args[args.index("--tools")+1], "default")
@@ -98,18 +100,18 @@ class TeamTests(unittest.TestCase):
             result = self.team.codex(dict(action="start", prompt="Implement and verify the fix", workspace=project))
             self.assertEqual(result["state"], "running")
             self.finish()
-            self.assertEqual(generate.call_count, 3)
+            self.assertEqual(generate.call_count, 5)
             for call in generate.call_args_list:
-                self.assertEqual(call.args[-1], str(Path(project).resolve()))
+                self.assertNotEqual(call.args[-1], str(Path(project).resolve()))
                 self.assertNotIn("Never use tools", call.args[2])
             self.assertEqual(self.providers.calls[-1][0], "codex")
-            self.assertEqual(len(self.providers.calls[-1][1]["contributions"]), 2)
+            self.assertEqual(len(self.providers.calls[-1][1]["contributions"]), 4)
 
     def test_project_repairs_after_unsuccessful_verification(self):
         self.providers.status_reports = [json.dumps(dict(status="incomplete", answer="Missing CLI test"))]
-        self.start(workspace=str(self.team.path.parent))
+        self.start(workspace=str(self.project))
         r = self.finish()
-        self.assertEqual((r["round"], r["completed"], r["total"]), (2, 6, 6))
+        self.assertEqual((r["round"], r["completed"], r["total"]), (2, 9, 9))
         self.assertIn("checked files", r["answer"])
         second = [c for a, c in self.providers.calls if a == "claude" and c["round"] == 2]
         self.assertEqual(second[0]["contributions"][-1]["text"], "Missing CLI test")
@@ -120,7 +122,7 @@ class TeamTests(unittest.TestCase):
                                          json.dumps(dict(status="blocked", answer="Missing build tool"))]
         for reason in ("completion report", "Missing build tool", "successful verification"):
             self.providers.checked = False
-            self.start(workspace=str(self.team.path.parent))
+            self.start(workspace=str(self.project))
             r = self.finish("failed")
             self.assertIn(reason, r["warnings"][-1])
             self.assertLess(r["completed"], r["total"])
@@ -128,22 +130,22 @@ class TeamTests(unittest.TestCase):
 
     def test_positive_review_cannot_replace_the_implementation(self):
         original = self.providers.generate
-        def proposal(agent, *args):
+        def proposal(agent, *args, **kwargs):
             if agent == "claude":
                 return '{"type":"proposal","text":"No files modified or tests performed."}', 10, .01, False
-            return original(agent, *args)
+            return original(agent, *args, **kwargs)
         self.team.configure(dict(rounds=1))
         with patch.object(self.providers, "generate", side_effect=proposal):
-            self.start(workspace=str(self.team.path.parent))
+            self.start(workspace=str(self.project))
             r = self.finish("failed")
-            self.assertIn("Claude must finish", r["warnings"][-1])
+            self.assertIn("Both writers must finish", r["warnings"][-1])
 
     def test_project_requires_both_agents_even_with_fallback(self):
         self.team.configure(dict(fallback=True))
         self.providers.offline.add("claude")
-        self.start(workspace=str(self.team.path.parent))
+        self.start(workspace=str(self.project))
         self.finish("failed")
-        self.assertEqual(sum(a == "claude" for a, _ in self.providers.calls), 1)
+        self.assertEqual(sum(a == "claude" for a, _ in self.providers.calls), 3)
 
     def test_invalid_workspace(self):
         for path in ("/", str(Path.home()), ".", str(self.team.path), str(self.team.path.parent/"missing")):
@@ -331,9 +333,11 @@ class TeamTests(unittest.TestCase):
         events.append(dict(type="turn.completed",usage=dict(input_tokens=6,output_tokens=5)))
         self.assertEqual(cloud_agents.parse("codex", "\n".join(map(json.dumps,events))),
                          ("agent_message",11,None,False))
-        events[2]["item"]["exit_code"] = 0
+        events[2]["item"].update(exit_code=0, command="pwd")
+        self.assertFalse(cloud_agents.parse("codex", "\n".join(map(json.dumps, events)))[3])
+        events[2]["item"]["command"] = "pytest -q"
         self.assertEqual(cloud_agents.parse("codex", "\n".join(map(json.dumps, events))),
-                         ("agent_message",11,None,True))
+                         ("agent_message",11,None,"pytest"))
 
 
 if __name__ == "__main__":
