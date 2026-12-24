@@ -96,13 +96,10 @@ try {
   if (process.env.CLOUD_LIVE==="1") {
     await until('["complete","failed"].includes(q("#team-status").textContent)',240);
     console.log(await evaluate('q("#team-warnings").textContent+" "+q("#progress-info").textContent'));
-    await until('q("#activity div").children.length>=3 && q("#activity").textContent.includes("Syntax check passed") && q("#activity").textContent.includes("def add")');
     await call("Page.reload");
     await sleep(1000);
-    await until('document.querySelector("#activity")?.textContent.includes("def add")');
-  } else {
-    await until('q("#team-status").textContent==="complete" && !q("#team-answer") && q("#activity div").childElementCount>0');
   }
+  await until('q("#team-status")?.textContent==="complete" && !q("#activity, #technical, #team-answer") && q("#team-chat progress").position===1');
   await evaluate('q("[aria-controls=settings-panel]").click()');
   await until('q("[name=team_work_mode_cloud]")?.checked===true && !q("#cancel-features").disabled');
   await evaluate('q("[name=team_work_mode_cloud]").click();q("#save-features").click()');

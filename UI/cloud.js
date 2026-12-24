@@ -40,54 +40,11 @@ function render(data) {
   bar.max = r.total;
   bar.value = r.completed;
   elapsed();
-  $("#activity").hidden = !r.messages.length;
-  const list = $("#activity div");
-  const atEnd = list.scrollHeight-list.scrollTop-list.clientHeight < 32;
-  if (list.dataset.run !== r.id || list.childElementCount !== r.messages.length) {
-    list.dataset.run = r.id;
-    list.replaceChildren();
-  }
-  if (!list.childElementCount) list.append(...r.messages.map(m => {
-    const row = el("article");
-    row.append(el("strong",m.agent,names[m.agent]+" → "+(m.agent==="codex"?"Claude":"Codex")+" · "+m.type+" · Round "+m.round),
-      el("p","",m.text));
-    for (const [key, value] of Object.entries(m.notes || {})) {
-      if (key !== "summary") row.append(el("p", "", key[0].toUpperCase()+key.slice(1)+" · "+value));
-    }
-    if (m.file) {
-      const changes = el("details");
-      changes.append(el("summary", "", "Review file · "+m.file.check), el("pre", "", m.file.diff));
-      if (m.file.valid) {
-        const download = el("button", "", "Save reviewed copy");
-        download.onclick = () => {
-          const a = el("a");
-          a.download = "team-proposal.txt";
-          a.href = URL.createObjectURL(new Blob([m.file.source], {type:"text/plain"}));
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-        };
-        changes.append(download);
-      }
-      row.append(changes);
-    }
-    return row;
-  }));
-  if (atEnd) list.scrollTop = list.scrollHeight;
-  $("#technical div").textContent = [r.settings.codex+" / "+r.settings.claude, r.workspace || "Text only",
-    ...r.instructions.map(v => "You · "+v), ...r.messages.map(m => names[m.agent]+" · "+m.task),
-    r.references].join("\n");
   const warnings = [...r.warnings];
   if (r.workspace && ["approval","interrupted"].includes(r.state)) warnings.push("Claude Code has full permissions in "+r.workspace+". Check for prior changes before resuming.");
   if (r.state === "approval") warnings.push("Approve sharing this task and its context with both providers. Usage charges may apply. For future unattended runs, turn the feature off and save, then turn it on and save again.");
   if (r.state === "paused") warnings.push("Paused after in-flight calls. The timeout continues.");
   $("#team-warnings").textContent = warnings.join("\n");
-  if (!running && $("#activity").dataset.finished !== r.id) {
-    $("#activity").dataset.finished = r.id;
-    $("#activity").open = r.settings.output === "transcript" || r.state !== "complete";
-  } else if (running && $("#activity").dataset.active !== r.id) {
-    $("#activity").dataset.active = r.id;
-    $("#activity").open = true;
-  }
   const actions = {approve:["approval"],pause:["running"],resume:["paused","interrupted"],stop:running?[r.state]:[]};
   for (const btn of document.querySelectorAll("#run-controls button")) btn.hidden = !actions[btn.dataset.action].includes(r.state);
 }

@@ -19,9 +19,7 @@
 #team-chat details { margin:14px 0; border-block-start:1px solid var(--rule); padding-top:12px; }
 #team-chat summary { cursor:pointer; color:var(--muted); }
 #team-chat details div { max-height:320px; overflow:auto; padding:12px 0; }
-#team-chat :is(article,details div,#team-warnings,#objective) { white-space:pre-wrap; }
-#team-chat article { font:16px/1.6 system-ui,sans-serif; }
-#team-chat article strong { font:13px var(--mono); }
+#team-chat :is(details div,#team-warnings,#objective) { white-space:pre-wrap; }
 #team-chat button {
   cursor:pointer;
   color:var(--paper); font:inherit; background:#180d21; padding:10px 14px; border-radius:14px;
@@ -35,5 +33,3 @@
 @media(max-width:760px) {
   #team-chat .agents { grid-template-columns:1fr; }
 }
-
-#team-chat pre { overflow:auto; white-space:pre; font:13px/1.5 var(--mono); }
